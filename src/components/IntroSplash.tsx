@@ -24,9 +24,21 @@ export function IntroSplash({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     const end = player.addListener('playToEnd', finish);
-    const err = player.addListener('statusChange', ({ status }) => { if (status === 'error') finish(); });
+    const err = player.addListener('statusChange', ({ status }) => {
+      if (status === 'error') finish();
+      // web : l'ordre play() donné à la création arrive avant que la balise <video> existe → on relance ici
+      if (status === 'readyToPlay' && !player.playing) player.play();
+    });
     const t1 = setTimeout(() => setSkippable(true), 1500);
     const t2 = setTimeout(finish, MAX_MS);
+    if (Platform.OS === 'web') {
+      // filet supplémentaire : relance dès que la balise vidéo est montée
+      const v = setTimeout(() => {
+        const el = typeof document !== 'undefined' ? document.querySelector('video') : null;
+        if (el) { el.muted = true; el.playsInline = true; el.play().catch(() => {}); }
+      }, 60);
+      return () => { clearTimeout(v); end.remove(); err.remove(); clearTimeout(t1); clearTimeout(t2); };
+    }
     return () => { end.remove(); err.remove(); clearTimeout(t1); clearTimeout(t2); };
   }, [player]);
 
