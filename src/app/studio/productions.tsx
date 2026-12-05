@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Pressable, ActivityIndicator, RefreshControl, ScrollView } from 'react-native';
+import { View, Pressable, ActivityIndicator, RefreshControl, ScrollView, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { colors, space, radius } from '../../theme';
+import { colors, space, radius, fonts } from '../../theme';
 import { T, Glass, GoldButton, Screen, ScreenHeader, tap } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { useStore } from '../../store';
@@ -31,6 +31,19 @@ export default function MyProductions() {
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<Record<string, string>>({}); // id épisode / bande-annonce → progression affichée
   const [refreshing, setRefreshing] = useState(false);
+  const [edit, setEdit] = useState<{ id: string; text: string } | null>(null); // renommage d'un épisode
+
+  /** Enregistre le nouveau titre d'un épisode */
+  const saveTitle = async () => {
+    if (!edit) return;
+    const title = edit.text.trim();
+    if (!title) return s.showToast('Le titre ne peut pas être vide');
+    const { error } = await supabase.from('episodes').update({ title }).eq('id', edit.id);
+    if (error) return s.showToast('Renommage impossible');
+    setList((l) => l?.map((p) => ({ ...p, episodes: p.episodes.map((e) => (e.id === edit.id ? { ...e, title } : e)) })) ?? null);
+    setEdit(null);
+    s.showToast('Épisode renommé');
+  };
 
   const load = useCallback(async (sync = false) => {
     if (sync) await supabase.functions.invoke('bunny-upload', { body: { kind: 'sync' } }).catch(() => {});
@@ -128,8 +141,22 @@ export default function MyProductions() {
                     const waiting = e.status === 'import' && !!e.video_asset_id;
                     const [l, c] = waiting ? ['Envoyée · en attente de Bunny…', colors.gold] as [string, string] : EP_STATUS[e.status] ?? [e.status, colors.ivoryDim];
                     const dur = e.duration_sec ? ` · ${Math.floor(e.duration_sec / 60)} min ${e.duration_sec % 60} s` : '';
+                    if (edit?.id === e.id) {
+                      return (
+                        <View key={e.id} style={{ paddingVertical: 10, gap: 8 }}>
+                          <T v="caption">Titre de l’épisode {e.number}</T>
+                          <TextInput value={edit.text} onChangeText={(text) => setEdit({ id: e.id, text })} autoFocus maxLength={80}
+                            placeholder="Ex. : Le retour" placeholderTextColor={colors.ivoryFaint} onSubmitEditing={saveTitle} returnKeyType="done"
+                            style={{ color: colors.ivory, fontFamily: fonts.regular, fontSize: 15, height: 44, paddingHorizontal: 12, borderRadius: radius.md, borderWidth: 1, borderColor: colors.goldBorder, backgroundColor: 'rgba(255,255,255,0.04)' }} />
+                          <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+                            <Pressable onPress={() => setEdit(null)} style={{ paddingHorizontal: 14, paddingVertical: 7 }}><T v="caption">Annuler</T></Pressable>
+                            <Pressable onPress={saveTitle} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 14, backgroundColor: colors.gold }}><T v="caption" style={{ color: colors.black }}>Enregistrer</T></Pressable>
+                          </View>
+                        </View>
+                      );
+                    }
                     return (
-                      <Row key={e.id} icon={e.status === 'pret' ? 'checkmark-circle' : 'cloud-upload-outline'} title={`Ép. ${e.number} · ${e.title}`}
+                      <Row key={e.id} onRename={() => setEdit({ id: e.id, text: e.title })} icon={e.status === 'pret' ? 'checkmark-circle' : 'cloud-upload-outline'} title={`Ép. ${e.number} · ${e.title}`}
                         status={busy[e.id] ?? `${l}${dur}`} color={busy[e.id] ? colors.gold : c}
                         action={busy[e.id] ? undefined : e.status === 'pret' ? 'Remplacer' : e.status === 'encodage' ? undefined : waiting ? 'Renvoyer' : 'Envoyer la vidéo'}
                         onAction={() => resend(e.id, 'episode', e.id)} />
@@ -154,14 +181,17 @@ export default function MyProductions() {
   );
 }
 
-function Row({ icon, title, status, color, action, onAction }: { icon: any; title: string; status: string; color: string; action?: string; onAction: () => void }) {
+function Row({ icon, title, status, color, action, onAction, onRename }: { icon: any; title: string; status: string; color: string; action?: string; onAction: () => void; onRename?: () => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
       <Ionicons name={icon} size={18} color={color} />
-      <View style={{ flex: 1 }}>
-        <T v="small" numberOfLines={1}>{title}</T>
+      <Pressable style={{ flex: 1 }} onPress={onRename} disabled={!onRename}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <T v="small" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</T>
+          {onRename && <Ionicons name="pencil" size={13} color={colors.gold} />}
+        </View>
         <T v="caption" style={{ color }}>{status}</T>
-      </View>
+      </Pressable>
       {action && (
         <Pressable onPress={() => { tap(); onAction(); }} hitSlop={8} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.goldBorder }}>
           <T v="caption" style={{ color: colors.gold }}>{action}</T>

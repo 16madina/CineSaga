@@ -23,7 +23,7 @@ export function TrailerPreview({ playbackId, active, delay = 1500 }: { playbackI
 
   useEffect(() => {
     if (!src || !active) { player.pause(); return; }
-    const t = setTimeout(() => { player.play(); setShow(true); }, delay);
+    const t = setTimeout(() => { player.currentTime = 0; player.play(); setShow(true); }, delay); // repart du début à chaque affichage
     return () => { clearTimeout(t); player.pause(); setShow(false); };
   }, [src, active, delay, player]);
 
