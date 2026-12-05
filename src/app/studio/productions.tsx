@@ -69,6 +69,8 @@ export default function MyProductions() {
       set(null);
       s.showToast('Vidéo envoyée · optimisation en cours');
       load();
+      // Bunny met quelques secondes à quelques minutes : on redemande l'état plusieurs fois
+      [15, 45, 90, 180].forEach((sec) => setTimeout(() => load(true), sec * 1000));
     } catch (e: any) {
       set(null);
       s.showToast(e?.message ?? 'Envoi interrompu');
@@ -94,7 +96,7 @@ export default function MyProductions() {
         {list?.map((p) => {
           const [stLabel, stColor] = PROD_STATUS[p.status] ?? [p.status, colors.ivoryDim];
           const ready = p.episodes.filter((e) => e.status === 'pret').length;
-          const missing = p.episodes.filter((e) => e.status === 'import' || e.status === 'erreur').length;
+          const missing = p.episodes.filter((e) => (e.status === 'import' && !e.video_asset_id) || e.status === 'erreur').length;
           const isOpen = open === p.id;
           return (
             <Glass key={p.id} style={{ padding: 10, marginBottom: 12 }}>
@@ -123,12 +125,13 @@ export default function MyProductions() {
                     onAction={() => resend(`t-${p.id}`, 'trailer', p.id)} />
                   {/* épisodes */}
                   {p.episodes.map((e) => {
-                    const [l, c] = EP_STATUS[e.status] ?? [e.status, colors.ivoryDim];
+                    const waiting = e.status === 'import' && !!e.video_asset_id;
+                    const [l, c] = waiting ? ['Envoyée · en attente de Bunny…', colors.gold] as [string, string] : EP_STATUS[e.status] ?? [e.status, colors.ivoryDim];
                     const dur = e.duration_sec ? ` · ${Math.floor(e.duration_sec / 60)} min ${e.duration_sec % 60} s` : '';
                     return (
                       <Row key={e.id} icon={e.status === 'pret' ? 'checkmark-circle' : 'cloud-upload-outline'} title={`Ép. ${e.number} · ${e.title}`}
                         status={busy[e.id] ?? `${l}${dur}`} color={busy[e.id] ? colors.gold : c}
-                        action={busy[e.id] ? undefined : e.status === 'pret' ? 'Remplacer' : e.status === 'encodage' ? undefined : 'Envoyer la vidéo'}
+                        action={busy[e.id] ? undefined : e.status === 'pret' ? 'Remplacer' : e.status === 'encodage' ? undefined : waiting ? 'Renvoyer' : 'Envoyer la vidéo'}
                         onAction={() => resend(e.id, 'episode', e.id)} />
                     );
                   })}
