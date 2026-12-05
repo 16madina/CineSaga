@@ -147,7 +147,9 @@ function PlayerScreen() {
 
   const cStyle = useAnimatedStyle(() => ({ opacity: controls.value }));
   const remaining = time.dur > 0 ? time.dur - time.cur : Infinity;
-  const showCapsule = !!next && !trailer && remaining <= 10 && remaining > 0;
+  // seulement une fois la vidéo réellement en lecture (pas pendant le chargement, où le temps est celui de la vidéo précédente),
+  // et jamais plus tôt que le dernier tiers d'un épisode court
+  const showCapsule = !!next && !trailer && playing && time.cur > 1 && remaining > 0 && remaining <= Math.min(10, time.dur / 3);
   const progress = time.dur ? time.cur / time.dur : 0;
 
   return (
