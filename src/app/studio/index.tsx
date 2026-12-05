@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Emblem } from '../../components/Emblem';
 import { View, ScrollView, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -9,15 +9,14 @@ import {
   Bell, Settings, ChevronLeft, ChevronDown, ChevronRight, Play, CirclePlay, UsersRound, Film, Coins, Clapperboard, Layers, Folder, ChartNoAxesColumnIncreasing,
   Wallet, MonitorPlay, Handshake, FileText, Inbox, Headset, BookOpen, BadgeCheck, Plus, Crown, LucideIcon,
 } from 'lucide-react-native';
-import { producerById, productionsOf } from '../../data';
+import { Image } from 'expo-image';
+import { supabase } from '../../lib/supabase';
 import { useStore } from '../../store';
 import { colors, fonts, goldGradient } from '../../theme';
 import { tap } from '../../components/ui';
 import { LiquidGlass, Halo } from '../../components/LiquidGlass';
-import { PosterArt } from '../../components/Poster';
 
 // Chaîne de démonstration du compte partenaire
-const MY_CHANNEL = 'babi-films';
 const G = 16;
 
 /** Verre sombre + contour champagne (langage commun Profil / Créateurs) */
@@ -80,14 +79,27 @@ export default function StudioDashboard() {
 
   // accès réservé aux partenaires actifs (contrôle serveur à prévoir en production)
   useEffect(() => { if (s.partnerStatus !== 'actif') router.replace('/studio/access'); }, [s.partnerStatus]);
-  const pr = producerById(MY_CHANNEL);
-  if (s.partnerStatus !== 'actif' || !pr) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
-
-  const prods = productionsOf(pr.id);
-  const banner = [...prods].sort((a, b) => b.rating - a.rating)[0];
+  // vraies données du créateur : sa chaîne et ses productions (aucune donnée de démonstration)
+  const [mine, setMine] = useState<{ slug: string; name: string; followers: number; count: number; views: number; cover: string | null } | null>(null);
+  useEffect(() => {
+    if (!s.userId) return;
+    const t = setTimeout(async () => {
+      const { data: ch } = await supabase.from('producers').select('id, slug, name, followers_count').eq('owner_id', s.userId!).order('created_at').limit(1).maybeSingle();
+      if (!ch) { setMine({ slug: '', name: '', followers: 0, count: 0, views: 0, cover: null }); return; }
+      const { data: ps } = await supabase.from('productions').select('views_count, banner_url, poster_url, created_at').eq('producer_id', ch.id).order('created_at', { ascending: false });
+      const list = ps ?? [];
+      setMine({ slug: ch.slug, name: ch.name, followers: ch.followers_count ?? 0, count: list.length,
+        views: list.reduce((n, p) => n + Number(p.views_count ?? 0), 0), cover: list.find((p) => p.banner_url)?.banner_url ?? list[0]?.poster_url ?? null });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [s.userId]);
+  if (s.partnerStatus !== 'actif') return <View style={{ flex: 1, backgroundColor: colors.black }} />;
+  const pr = { id: mine?.slug ?? '', name: mine?.name || 'Mon studio' };
+  const fmt = (n: number) => n.toLocaleString('fr-FR');
   const soon = (label: string) => s.showToast(`${label} : disponible à la prochaine étape`);
   const tileW = Math.floor((W - G * 2 - 8 * 3) / 4);
-  const studioName = s.displayName ? `${s.displayName.split(' ')[0]} Studios` : pr.name;
+  const studioName = mine?.name || (s.displayName ? `${s.displayName.split(' ')[0]} Studios` : pr.name);
+  const goChannel = () => (pr.id ? router.push(`/producer/${pr.id}`) : s.showToast('Votre chaîne apparaîtra après votre première publication'));
 
   const TILES: { Icon: LucideIcon; label: string; go: () => void }[] = [
     { Icon: Clapperboard, label: 'Mes\nproductions', go: () => router.push('/studio/productions') },
@@ -95,8 +107,8 @@ export default function StudioDashboard() {
     { Icon: Folder, label: 'Brouillons', go: () => router.push('/studio/create') },
     { Icon: ChartNoAxesColumnIncreasing, label: 'Statistiques', go: () => soon('Statistiques détaillées') },
     { Icon: Wallet, label: 'Mon\nportefeuille', go: () => router.push('/studio/wallet') },
-    { Icon: UsersRound, label: 'Ma\ncommunauté', go: () => router.push(`/producer/${pr.id}`) },
-    { Icon: MonitorPlay, label: 'Ma chaîne\npublique', go: () => router.push(`/producer/${pr.id}`) },
+    { Icon: UsersRound, label: 'Ma\ncommunauté', go: goChannel },
+    { Icon: MonitorPlay, label: 'Ma chaîne\npublique', go: goChannel },
     { Icon: Handshake, label: 'CinéSaga\nAcquisitions', go: () => soon('Ciné Saga Acquisitions') },
     { Icon: FileText, label: 'Mes offres\net contrats', go: () => soon('Offres et contrats') },
     { Icon: Inbox, label: 'Mes demandes', go: () => soon('Mes demandes') },
@@ -147,7 +159,7 @@ export default function StudioDashboard() {
 
         {/* Identité */}
         <View style={{ paddingHorizontal: G, marginTop: 18 }}>
-          <Pressable onPress={() => { tap(); router.push(`/producer/${pr.id}`); }}>
+          <Pressable onPress={() => { tap(); goChannel(); }}>
             <GoldGlass radius={30} style={{ height: 76, flexDirection: 'row', alignItems: 'center', paddingLeft: 92, paddingRight: 16 }}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -176,13 +188,13 @@ export default function StudioDashboard() {
         {/* Statistiques */}
         <View style={{ paddingHorizontal: G, marginTop: 16, shadowColor: colors.gold, shadowOpacity: 0.35, shadowRadius: 16 }}>
           <GoldGlass radius={26} strong style={{ paddingVertical: 16, flexDirection: 'row', alignItems: 'center' }}>
-            <Stat Icon={CirclePlay} n="125 430" l="Vues" />
+            <Stat Icon={CirclePlay} n={mine ? fmt(mine.views) : '…'} l="Vues" />
             <View style={{ width: 1, height: 54, backgroundColor: 'rgba(217,183,124,0.3)' }} />
-            <Stat Icon={UsersRound} n="12 840" l="Abonnés" />
+            <Stat Icon={UsersRound} n={mine ? fmt(mine.followers) : '…'} l="Abonnés" />
             <View style={{ width: 1, height: 54, backgroundColor: 'rgba(217,183,124,0.3)' }} />
-            <Stat Icon={Film} n={String(Math.max(prods.length, 8))} l="Productions" />
+            <Stat Icon={Film} n={mine ? String(mine.count) : '…'} l="Productions" />
             <View style={{ width: 1, height: 54, backgroundColor: 'rgba(217,183,124,0.3)' }} />
-            <View style={{ flex: 1.5 }}><Stat Icon={Coins} n="1 250 000 FCFA" l="Revenus" sub="(exemple)" /></View>
+            <View style={{ flex: 1.5 }}><Stat Icon={Coins} n="0 $" l="Revenus" sub="(paiements à venir)" /></View>
           </GoldGlass>
         </View>
 
@@ -207,9 +219,9 @@ export default function StudioDashboard() {
         <Pressable onPress={() => { tap(); soon('Ciné Saga Acquisitions'); }} style={({ pressed }) => ({ paddingHorizontal: G, marginTop: 20, transform: [{ scale: pressed ? 0.98 : 1 }], shadowColor: colors.gold, shadowOpacity: 0.45, shadowRadius: 20 })}>
           <LinearGradient colors={['#F5DDA8', '#9C7436', '#5A3E18', '#D9B77C']} locations={[0, 0.35, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 26, padding: 1.5 }}>
             <View style={{ borderRadius: 24.5, overflow: 'hidden', backgroundColor: '#0E0A07', height: 184 }}>
-              {banner && (
+              {mine?.cover && (
                 <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '62%' }}>
-                  <PosterArt p={banner} width={W * 0.6} height={184} variant="landscape" showTitle={false} />
+                  <Image source={{ uri: mine.cover }} style={{ width: W * 0.6, height: 184 }} contentFit="cover" />
                 </View>
               )}
               <LinearGradient colors={['rgba(14,10,7,0.1)', 'rgba(14,10,7,0.75)', '#0E0A07']} locations={[0, 0.42, 0.62]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
