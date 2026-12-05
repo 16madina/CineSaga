@@ -59,7 +59,7 @@ export default function Auth() {
         if (error) return s.showToast(fr(error.message));
         await finish();
       } else if (mode === 'signup') {
-        // restriction d'âge : 13 ans minimum
+        // restriction d'âge : 18 ans minimum (LEGAL.minAge)
         const y = parseInt(birthYear, 10);
         const age = new Date().getFullYear() - y;
         if (!y || birthYear.length !== 4 || age > 110) return s.showToast('Indiquez votre année de naissance (ex. 1995).');

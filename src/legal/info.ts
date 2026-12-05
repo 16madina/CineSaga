@@ -5,6 +5,6 @@ export const LEGAL = {
   email: 'support@cinesagatv.com',
   privacyEmail: 'confidentialite@cinesagatv.com',
   safetyEmail: 'securite@cinesagatv.com',
-  minAge: 13,
+  minAge: 18,
   updated: '5 décembre 2026',
 };

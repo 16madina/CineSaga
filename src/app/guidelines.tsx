@@ -22,7 +22,7 @@ export default function Guidelines() {
           'Ils doivent respecter les mêmes règles que tout autre contenu.',
           'L’utilisation du visage ou de la voix d’une personne réelle exige son autorisation écrite.',
         ] },
-        { h: 'Classification d’âge', p: ['Chaque production doit indiquer une classification (Tous publics, 10+, 13+, 16+). Les thèmes sensibles (violence, peur, sujets adultes) doivent être signalés. Une classification incorrecte peut entraîner le retrait du contenu.'] },
+        { h: 'Classification d’âge', p: ['Chaque production doit indiquer une classification (Tous publics, 13+, 16+, 18+). Les thèmes sensibles (violence, peur, sujets adultes) doivent être signalés. L’application étant réservée aux adultes, la classification sert à informer le public. Une classification incorrecte peut entraîner le retrait du contenu.'] },
         { h: 'Signaler', p: ['Utilisez le bouton « Signaler » sur la page d’un créateur ou d’une production. Chaque signalement est examiné sous 24 heures. Vous pouvez aussi bloquer un créateur pour ne plus voir ses contenus.'] },
         { h: 'Sanctions', list: [
           'Retrait du contenu concerné.',

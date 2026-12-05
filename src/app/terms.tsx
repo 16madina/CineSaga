@@ -8,7 +8,7 @@ export default function Terms() {
       intro={`Les présentes conditions régissent l’utilisation de l’application ${LEGAL.company} et du site ${LEGAL.site}. En créant un compte, vous les acceptez.`}
       sections={[
         { h: '1. Le service', p: ['Ciné Saga est une plateforme de streaming de films et séries africains et francophones, ouverte aux créateurs qui peuvent y publier des productions traditionnelles ou réalisées avec l’aide de l’intelligence artificielle.'] },
-        { h: '2. Âge minimum', p: [`Vous devez avoir au moins ${LEGAL.minAge} ans pour créer un compte. Si vous êtes mineur selon la loi de votre pays, vous devez avoir l’accord d’un parent ou tuteur. Certains contenus sont signalés par une classification d’âge et peuvent être restreints.`] },
+        { h: '2. Âge minimum', p: [`Ciné Saga est réservé aux adultes : vous devez avoir au moins ${LEGAL.minAge} ans (ou l’âge de la majorité dans votre pays s’il est plus élevé) pour créer un compte et utiliser le service. Nous pouvons fermer tout compte dont nous apprenons qu’il appartient à une personne mineure.`] },
         { h: '3. Votre compte', list: [
           'Vous fournissez des informations exactes et gardez votre mot de passe confidentiel.',
           'Vous êtes responsable de l’activité réalisée depuis votre compte.',
