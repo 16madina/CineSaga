@@ -9,6 +9,7 @@ import { colors, fonts, goldGradient } from '../theme';
 import { tap } from './ui';
 import { LiquidGlass, GlassEdge } from './LiquidGlass';
 import { PosterArt } from './Poster';
+import { posterFor } from '../posters';
 
 export const fmtCount = (n: number) => n.toLocaleString('fr-FR');
 
@@ -44,12 +45,16 @@ export function FollowButton({ pr, compact }: { pr: Producer; compact?: boolean 
 function Thumb({ p, w, h }: { p: Production; w: number; h: number }) {
   return (
     <Pressable onPress={() => { tap(); router.push(`/series/${p.id}`); }} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-      <View style={{ width: w, height: h, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.anthracite }}>
-        <PosterArt p={p} width={w} height={h} variant="landscape" showTitle={false} />
-        <LinearGradient colors={['rgba(9,9,11,0)', 'rgba(9,9,11,0.35)', 'rgba(9,9,11,0.9)']} locations={[0.35, 0.6, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-        <Text numberOfLines={3} adjustsFontSizeToFit style={{ position: 'absolute', left: 4, right: 4, bottom: 7, fontFamily: fonts.displayRegular, fontSize: 12, lineHeight: 13.5, letterSpacing: 0.3,
-          color: '#E8C98E', textAlign: 'center', textTransform: 'uppercase', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 6 }}>{p.title}</Text>
-        <GlassEdge radius={12} />
+      <View style={{ width: w, height: h, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.anthracite }}>
+        <PosterArt p={p} width={w} height={h} variant="portrait" showTitle={false} />
+        {/* l'affiche porte déjà son titre ; on ne le superpose que si elle n'en a pas */}
+        {!posterFor(p.id, 'portrait').hasTitle && (
+          <>
+            <LinearGradient colors={['rgba(9,9,11,0)', 'rgba(9,9,11,0.9)']} locations={[0.5, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+            <Text numberOfLines={3} style={{ position: 'absolute', left: 6, right: 6, bottom: 8, fontFamily: fonts.displayRegular, fontSize: 14, lineHeight: 16, color: '#E8C98E', textAlign: 'center', textTransform: 'uppercase' }}>{p.title}</Text>
+          </>
+        )}
+        <GlassEdge radius={14} />
       </View>
     </Pressable>
   );
@@ -60,9 +65,9 @@ export function CreatorCard({ pr, width }: { pr: Producer; width: number }) {
   const prods = productionsOf(pr.id);
   const pad = 12;
   const gap = 8;
-  const thumbW = Math.floor((width - pad * 2 - gap * 3) / 4);
-  const thumbH = Math.round(thumbW * 0.98);
-  const shown = prods.slice(0, 4);
+  const thumbW = Math.floor((width - pad * 2 - gap * 2) / 3);
+  const thumbH = Math.round(thumbW * 1.42);
+  const shown = prods.slice(0, 3);
   return (
     <View style={{ width, borderRadius: 26, shadowColor: colors.gold, shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 4 } }}>
       <LiquidGlass radius={26} level="regular" edge={false} style={{ padding: pad }}>
@@ -74,7 +79,7 @@ export function CreatorCard({ pr, width }: { pr: Producer; width: number }) {
           style={{ position: 'absolute', top: 1.2, left: 1.2, right: 1.2, bottom: 1.2, borderRadius: 25 }} />
 
         <Pressable onPress={() => { tap(); router.push(`/producer/${pr.id}`); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <CreatorAvatar pr={pr} size={66} />
+          <CreatorAvatar pr={pr} size={78} />
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: 17, color: colors.ivory, flexShrink: 1 }}>{pr.name}</Text>
