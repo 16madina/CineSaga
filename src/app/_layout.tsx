@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { View } from 'react-native';
 import { Stack } from 'expo-router';
@@ -10,16 +10,18 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } f
 import { StoreProvider } from '../store';
 import { CatalogProvider, useCatalog } from '../catalog';
 import { Toast } from '../components/ui';
+import { IntroSplash } from '../components/IntroSplash';
 import { colors } from '../theme';
 
 export default function RootLayout() {
   // L'app reste en portrait ; seul le lecteur vidéo autorise la rotation
   useEffect(() => { ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {}); }, []);
+  const [intro, setIntro] = useState(true);
   const [loaded] = useFonts({ PlayfairDisplay_700Bold_Italic, PlayfairDisplay_600SemiBold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.black }}>
-      <SafeAreaProvider>
+      {/* l'intro démarre tout de suite, pendant le chargement des polices et du catalogue */}
+      {loaded && <SafeAreaProvider>
         <CatalogProvider>
         <CatalogGate>
         <StoreProvider>
@@ -34,7 +36,8 @@ export default function RootLayout() {
         </StoreProvider>
         </CatalogGate>
         </CatalogProvider>
-      </SafeAreaProvider>
+      </SafeAreaProvider>}
+      {intro && <IntroSplash onDone={() => setIntro(false)} />}
     </GestureHandlerRootView>
   );
 }
