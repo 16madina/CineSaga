@@ -24,7 +24,7 @@ async function fetchCatalog() {
   const [prodRes, prRes, epRes, setRes] = await Promise.all([
     supabase.from('productions').select('*').eq('status', 'publiee').order('published_at', { ascending: false }),
     supabase.from('producers').select('*'),
-    supabase.from('episodes').select('id, production_id, season, number, title, duration_sec, is_free').order('number'),
+    supabase.from('episodes').select('id, production_id, season, number, title, duration_sec, is_free, playback_id, status').order('number'),
     supabase.from('platform_settings').select('key, value'),
   ]);
   const err = prodRes.error || prRes.error || epRes.error;
@@ -36,6 +36,7 @@ async function fetchCatalog() {
     if (s.key === 'credits_per_episode') config.creditPerEpisode = Number(s.value);
     if (s.key === 'series_unlock_discount') config.seriesUnlockDiscount = Number(s.value);
     if (s.key === 'currency') config.currency = String(s.value);
+    if (s.key === 'bunny_cdn_host') config.bunnyCdnHost = String(s.value).replace(/^https?:\/\//, '').replace(/\/$/, '');
   }
 
   const localProd = new Map(productions.map((p) => [p.id, p]));
@@ -56,7 +57,7 @@ async function fetchCatalog() {
   const epsByProd = new Map<string, Episode[]>();
   for (const e of epRes.data ?? []) {
     const list = epsByProd.get(e.production_id) ?? [];
-    list.push({ id: '', number: e.number, title: e.title, duration: Math.round(e.duration_sec / 60), free: e.is_free, dbId: e.id } as Episode);
+    list.push({ id: '', number: e.number, title: e.title, duration: Math.round(e.duration_sec / 60), free: e.is_free, dbId: e.id, playbackId: e.status === 'pret' ? e.playback_id ?? undefined : undefined } as Episode);
     epsByProd.set(e.production_id, list);
   }
 

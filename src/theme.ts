@@ -42,4 +42,6 @@ export const config = {
   creditPerEpisode: 30,
   seriesUnlockDiscount: 0.4,
   currency: 'CAD',
+  /** zone de diffusion Bunny Stream, ex. vz-xxxx.b-cdn.net (réglage plateforme bunny_cdn_host) */
+  bunnyCdnHost: '',
 };

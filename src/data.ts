@@ -18,6 +18,8 @@ export interface Episode {
   title: string;
   duration: number; // minutes
   free: boolean;
+  /** vidéo Bunny Stream prête à être lue */
+  playbackId?: string;
 }
 
 export interface Production {
@@ -43,6 +45,12 @@ export interface Production {
 }
 
 export const VIDEO_URL = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+
+/** Adresse de lecture d'un épisode : sa vraie vidéo Bunny si elle est prête, sinon la vidéo de démonstration */
+export function videoUrl(ep?: { playbackId?: string }): string {
+  const { config } = require('./theme');
+  return ep?.playbackId && config.bunnyCdnHost ? `https://${config.bunnyCdnHost}/${ep.playbackId}/playlist.m3u8` : VIDEO_URL;
+}
 
 const epTitles = [
   'Le mariage', 'Le secret', 'La rencontre', 'Les soupçons', 'La vérité',

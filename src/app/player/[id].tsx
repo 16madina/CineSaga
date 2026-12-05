@@ -8,7 +8,7 @@ import * as Haptics from 'expo-haptics';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { RectangleHorizontal, RectangleVertical, ChevronDown, Play, Pause, RotateCcw, RotateCw, ListVideo, Settings2, Captions, Gauge, Lock, Volume2, FastForward, Rewind, Check } from 'lucide-react-native';
-import { byId, Episode, VIDEO_URL } from '../../data';
+import { byId, Episode, VIDEO_URL, videoUrl } from '../../data';
 import { useStore } from '../../store';
 import { colors, fonts, goldGradient } from '../../theme';
 import { tap } from '../../components/ui';
@@ -79,14 +79,14 @@ export default function Player() {
     players.forEach((pl, k) => { if (k !== index % 2) pl.pause(); });
     if (isLocked(e)) { active.pause(); setPlaying(false); setUnlockFor(e); return; }
     const start = async () => {
-      if (loaded.current[index % 2] !== index) { await active.replaceAsync(VIDEO_URL); loaded.current[index % 2] = index; }
+      if (loaded.current[index % 2] !== index) { await active.replaceAsync(videoUrl(e)); loaded.current[index % 2] = index; }
       active.currentTime = 0;
       active.playbackRate = parseFloat(prefs.speed);
       active.play(); setPlaying(true);
       // préchargement de l'épisode suivant
       if (next && !isLocked(next)) {
         const other = players[(index + 1) % 2];
-        if (loaded.current[(index + 1) % 2] !== index + 1) { await other.replaceAsync(VIDEO_URL); loaded.current[(index + 1) % 2] = index + 1; }
+        if (loaded.current[(index + 1) % 2] !== index + 1) { await other.replaceAsync(videoUrl(next)); loaded.current[(index + 1) % 2] = index + 1; }
         other.pause(); other.currentTime = 0;
       }
     };
@@ -333,7 +333,7 @@ export default function Player() {
       )}
 
       <UnlockSheet p={p} episode={unlockFor} onClose={() => setUnlockFor(null)}
-        onUnlocked={() => { active.replaceAsync(VIDEO_URL).then(() => { loaded.current[index % 2] = index; active.play(); setPlaying(true); }); }} />
+        onUnlocked={() => { active.replaceAsync(videoUrl(e)).then(() => { loaded.current[index % 2] = index; active.play(); setPlaying(true); }); }} />
     </View>
   );
 }

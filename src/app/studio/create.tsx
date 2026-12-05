@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View, TextInput, Pressable, Switch, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -7,6 +7,13 @@ import { colors, fonts, space, radius, config } from '../../theme';
 import { T, Glass, GoldButton, GhostButton, Chip, Screen, ScreenHeader, tap } from '../../components/ui';
 import { useStore } from '../../store';
 import { categories } from '../../data';
+import { supabase } from '../../lib/supabase';
+import { pickVideos, compressVideo, uploadEpisodeVideo, canCompress, PickedVideo } from '../../lib/videoUpload';
+
+type Ep = { n: number; title: string; video?: PickedVideo; phase?: 'compression' | 'envoi' | 'ok' | 'erreur'; pct?: number; err?: string };
+const TYPE: Record<string, string> = { Film: 'film', 'Série': 'serie', 'Mini-série': 'mini_serie' };
+const ORIGIN: Record<string, string> = { Traditionnelle: 'traditionnelle', 'Assistée par IA': 'assistee_ia', 'Générée par IA': 'generee_ia' };
+const LANG: Record<string, string> = { 'Français': 'fr', Anglais: 'en', Wolof: 'wo', Bambara: 'bm' };
 
 const STEPS = ['Informations', 'Visuels', 'Épisodes', 'Monétisation', 'Publication'];
 
@@ -53,19 +60,59 @@ export default function CreateProduction() {
   const [step, setStep] = useState(0);
   const [saved, setSaved] = useState<string | null>(null);
   const [f, setF] = useState({
-    title: 'Les Nuits de Treichville', type: 'Série', synopsis: '', genres: ['Drame'] as string[], country: "Côte d'Ivoire", language: 'Français', age: '13+', origin: 'Assistée par IA',
+    title: '', type: 'Série', synopsis: '', genres: ['Drame'] as string[], country: "Côte d'Ivoire", language: 'Français', age: '13+', origin: 'Assistée par IA',
     poster: false, banner: false, trailer: false, promo: false,
-    episodes: [{ n: 1, title: 'Le retour', up: true }, { n: 2, title: 'La promesse', up: false }],
+    episodes: [] as Ep[],
     paid: true, freeCount: 3, single: true, full: true, premium: true,
     rights: false, schedule: false,
   });
-  const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  const set = (patch: Partial<typeof f>) => { setSaved(null); setF((x) => ({ ...x, ...patch })); };
 
-  // Sauvegarde automatique du brouillon (simulée)
-  useEffect(() => {
-    const t = setTimeout(() => setSaved(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })), 800);
-    return () => clearTimeout(t);
-  }, [f]);
+  const [busy, setBusy] = useState(false);
+  const patchEp = (i: number, p: Partial<Ep>) => setF((x) => ({ ...x, episodes: x.episodes.map((e, k) => (k === i ? { ...e, ...p } : e)) }));
+
+  const addVideos = async () => {
+    const vids = await pickVideos();
+    if (!vids.length) return;
+    setF((x) => ({ ...x, episodes: [...x.episodes, ...vids.map((v, k) => ({ n: x.episodes.length + k + 1, title: v.name.replace(/\.[^.]+$/, ''), video: v }))] }));
+  };
+
+  /** Crée la production + épisodes en base, puis compresse et envoie chaque vidéo chez Bunny Stream */
+  const save = async (status: 'brouillon' | 'soumise') => {
+    if (busy) return;
+    if (!f.title.trim()) { setStep(0); return s.showToast('Donnez un titre à votre production'); }
+    if (status === 'soumise' && !f.rights) return s.showToast('Confirmez vos droits de diffusion');
+    if (status === 'soumise' && !f.episodes.some((e) => e.video)) { setStep(2); return s.showToast('Ajoutez au moins une vidéo'); }
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('studio_create_production', { p: {
+        title: f.title.trim(), synopsis: f.synopsis, type: TYPE[f.type] ?? 'serie', origin: ORIGIN[f.origin] ?? 'traditionnelle',
+        genres: f.genres, country: f.country, language: LANG[f.language] ?? 'fr', age_rating: f.age,
+        is_free: !f.paid, free_episodes: f.paid ? f.freeCount : 0, premium: f.premium, rights: f.rights, status,
+        channel_name: s.displayName, episodes: f.episodes.map((e) => ({ title: e.title })),
+      } });
+      if (error) throw new Error(/partner/.test(error.message) ? 'Votre Studio n’est pas encore activé.' : 'Enregistrement impossible.');
+      setSaved(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+      const ids: string[] = data.episode_ids ?? [];
+      let failed = 0;
+      for (let i = 0; i < f.episodes.length; i++) {
+        const e = f.episodes[i]; if (!e.video || !ids[i]) continue;
+        try {
+          patchEp(i, { phase: 'compression', pct: 0, err: undefined });
+          const uri = await compressVideo(e.video.uri, (p) => patchEp(i, { pct: p }));
+          patchEp(i, { phase: 'envoi', pct: 0 });
+          await uploadEpisodeVideo(ids[i], e.video, uri, (p) => patchEp(i, { pct: p }));
+          patchEp(i, { phase: 'ok', pct: 1 });
+        } catch (err: any) {
+          failed++; patchEp(i, { phase: 'erreur', err: err?.message ?? 'Envoi interrompu' });
+        }
+      }
+      s.showToast(failed ? `${failed} vidéo(s) non envoyée(s)` : status === 'soumise' ? 'Production soumise à la modération' : 'Brouillon enregistré');
+      if (!failed) router.replace('/studio/productions');
+    } catch (err: any) {
+      s.showToast(err?.message ?? 'Erreur');
+    } finally { setBusy(false); }
+  };
 
   const bar = useAnimatedStyle(() => ({ width: withTiming(`${((step + 1) / STEPS.length) * 100}%` as any, { duration: 350 }) }));
   const next = () => (step < STEPS.length - 1 ? setStep(step + 1) : null);
@@ -76,7 +123,7 @@ export default function CreateProduction() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen tint="#2E1E10" header={<ScreenHeader title="Nouvelle production" subtitle={saved ? `Brouillon enregistré à ${saved}` : 'Enregistrement…'} />}>
+      <Screen tint="#2E1E10" header={<ScreenHeader title="Nouvelle production" subtitle={busy ? 'Envoi en cours — gardez l’app ouverte' : saved ? `Enregistrée à ${saved}` : 'Non enregistrée'} />}>
         <View style={{ paddingHorizontal: space.xl }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
             <T v="label" style={{ color: colors.gold }}>Étape {step + 1}/{STEPS.length}</T>
@@ -109,16 +156,30 @@ export default function CreateProduction() {
             )}
             {step === 2 && (
               <>
-                <Upload icon="cloud-upload-outline" label="Importer vos vidéos" hint="MP4, MOV — jusqu’à 10 Go par fichier"
-                  done={false} onPress={() => set({ episodes: [...f.episodes, { n: f.episodes.length + 1, title: `Épisode ${f.episodes.length + 1}`, up: true }] })} />
+                <Upload icon="cloud-upload-outline" label="Importer vos vidéos" hint="MP4, MOV — un fichier par épisode, dans l’ordre"
+                  done={false} onPress={addVideos} />
+                <T v="caption" style={{ marginBottom: space.md }}>
+                  {canCompress() ? 'Vos vidéos seront compressées sur ce téléphone avant l’envoi, puis optimisées pour la lecture.' : 'Vos vidéos seront envoyées en qualité d’origine, puis optimisées pour la lecture (240p à 1080p).'}
+                </T>
                 {f.episodes.map((e, i) => (
                   <Glass key={`${e.n}-${e.title}`} style={{ flexDirection: 'row', alignItems: 'center', padding: space.md, gap: 12, marginBottom: 10 }}>
                     <View style={{ width: 64, height: 40, borderRadius: 8, backgroundColor: '#3A2418', alignItems: 'center', justifyContent: 'center' }}>
-                      <Ionicons name={e.up ? 'checkmark' : 'cloud-upload-outline'} size={18} color={colors.gold} />
+                      <Ionicons name={e.phase === 'ok' ? 'checkmark' : e.phase === 'erreur' ? 'alert-circle-outline' : e.video ? 'film-outline' : 'cloud-upload-outline'} size={18} color={e.phase === 'erreur' ? colors.danger : colors.gold} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <T v="label">Ép. {e.n} · {e.title}</T>
-                      <T v="caption">{e.up ? 'Prêt · sous-titres FR' : 'Encodage… 64 %'}</T>
+                      <T v="label" numberOfLines={1}>Ép. {e.n} · {e.title}</T>
+                      <T v="caption" style={e.phase === 'erreur' ? { color: colors.danger } : undefined}>
+                        {e.phase === 'compression' ? `Compression… ${Math.round((e.pct ?? 0) * 100)} %`
+                          : e.phase === 'envoi' ? `Envoi… ${Math.round((e.pct ?? 0) * 100)} %`
+                          : e.phase === 'ok' ? 'Envoyée · optimisation en cours'
+                          : e.phase === 'erreur' ? e.err
+                          : e.video ? `${e.video.sizeMb} Mo${e.video.durationSec ? ` · ${Math.floor(e.video.durationSec / 60)} min ${e.video.durationSec % 60} s` : ''}` : 'Aucune vidéo'}
+                      </T>
+                      {(e.phase === 'compression' || e.phase === 'envoi') && (
+                        <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.1)', marginTop: 6 }}>
+                          <View style={{ height: 3, borderRadius: 2, backgroundColor: colors.gold, width: `${Math.round((e.pct ?? 0) * 100)}%` }} />
+                        </View>
+                      )}
                     </View>
                     <Pressable hitSlop={6} onPress={() => move(i, -1)}><Ionicons name="chevron-up" size={20} color={colors.ivoryDim} /></Pressable>
                     <Pressable hitSlop={6} onPress={() => move(i, 1)}><Ionicons name="chevron-down" size={20} color={colors.ivoryDim} /></Pressable>
@@ -177,12 +238,12 @@ export default function CreateProduction() {
             {step < STEPS.length - 1 ? (
               <GoldButton label="Continuer" icon="arrow-forward" onPress={next} />
             ) : (
-              <GoldButton label={f.schedule ? 'Programmer et soumettre' : 'Soumettre pour validation'} icon="send"
-                onPress={() => { if (!f.rights) return s.showToast('Confirmez vos droits de diffusion'); s.showToast('Production soumise à la modération'); router.back(); }} />
+              <GoldButton label={busy ? 'Envoi en cours…' : f.schedule ? 'Programmer et soumettre' : 'Soumettre pour validation'} icon="send"
+                onPress={() => save('soumise')} />
             )}
             <View style={{ flexDirection: 'row', gap: space.md }}>
               {step > 0 && <GhostButton label="Retour" style={{ flex: 1 }} onPress={() => setStep(step - 1)} />}
-              <GhostButton label="Brouillon" icon="save-outline" style={{ flex: 1 }} onPress={() => { s.showToast('Brouillon enregistré'); router.back(); }} />
+              <GhostButton label={busy ? 'Envoi…' : 'Brouillon'} icon="save-outline" style={{ flex: 1 }} onPress={() => save('brouillon')} />
             </View>
           </View>
         </View>
