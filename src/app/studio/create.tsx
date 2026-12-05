@@ -84,6 +84,7 @@ export default function CreateProduction() {
   /** Crée la production + épisodes en base, puis compresse et envoie chaque vidéo chez Bunny Stream */
   const save = async (status: 'brouillon' | 'soumise') => {
     if (busy) return;
+    if (!s.loggedIn) { s.showToast('Connectez-vous pour enregistrer votre production'); router.push('/auth'); return; }
     if (!f.title.trim()) { setStep(0); return s.showToast('Donnez un titre à votre production'); }
     if (status === 'soumise' && !f.rights) return s.showToast('Confirmez vos droits de diffusion');
     if (status === 'soumise' && !f.episodes.some((e) => e.video)) { setStep(2); return s.showToast('Ajoutez au moins une vidéo'); }
@@ -95,7 +96,12 @@ export default function CreateProduction() {
         is_free: !f.paid, free_episodes: f.paid ? f.freeCount : 0, premium: f.premium, rights: f.rights, status,
         channel_name: s.displayName, episodes: f.episodes.map((e) => ({ title: e.title })), poster_has_title: f.posterHasTitle,
       } });
-      if (error) throw new Error(/partner/.test(error.message) ? 'Votre Studio n’est pas encore activé.' : 'Enregistrement impossible.');
+      if (error) {
+        console.warn('studio_create_production', error);
+        throw new Error(/not authenticated/.test(error.message) ? 'Session expirée : reconnectez-vous.'
+          : /partner/.test(error.message) ? 'Votre Studio n’est pas encore activé (code partenaire requis).'
+          : `Enregistrement impossible : ${error.message}`);
+      }
       setSaved(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
       const ids: string[] = data.episode_ids ?? [];
       let failed = 0;
