@@ -1,5 +1,6 @@
+import { useCatalog } from '../../catalog';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { View, Pressable, FlatList, useWindowDimensions, StyleSheet, Modal, ScrollView, Text, Switch, GestureResponderEvent } from 'react-native';
+import { View, Pressable, FlatList, useWindowDimensions, StyleSheet, Modal, ScrollView, Text, Switch, GestureResponderEvent, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView, VideoPlayer } from 'expo-video';
@@ -27,7 +28,7 @@ const OPTIONS = {
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const DOUBLE_TAP_MS = 260;
 
-export default function Player() {
+function PlayerScreen() {
   const { id, ep, trailer } = useLocalSearchParams<{ id: string; ep?: string; trailer?: string }>();
   const p = byId(id);
   const s = useStore();
@@ -336,4 +337,18 @@ export default function Player() {
         onUnlocked={() => { active.replaceAsync(videoUrl(e)).then(() => { loaded.current[index % 2] = index; active.play(); setPlaying(true); }); }} />
     </View>
   );
+}
+
+/** Attend le catalogue en ligne : une production de créateur n'est connue qu'une fois chargé (évite le plantage) */
+export default function Player() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { status } = useCatalog();
+  if (!byId(id)) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#09090B', alignItems: 'center', justifyContent: 'center' }}>
+        {status === 'loading' ? <ActivityIndicator color="#D9B77C" /> : <Text style={{ color: 'rgba(245,241,233,0.7)' }}>Cette production n’est pas disponible.</Text>}
+      </View>
+    );
+  }
+  return <PlayerScreen />;
 }

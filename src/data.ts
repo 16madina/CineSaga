@@ -51,9 +51,18 @@ export interface Production {
 export const VIDEO_URL = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
 
 /** Adresse de lecture d'un épisode : sa vraie vidéo Bunny si elle est prête, sinon la vidéo de démonstration */
-export function videoUrl(ep?: { playbackId?: string }): string {
+export function videoUrl(ep?: { playbackId?: string }) {
   const { config } = require('./theme');
-  return ep?.playbackId && config.bunnyCdnHost ? `https://${config.bunnyCdnHost}/${ep.playbackId}/playlist.m3u8` : VIDEO_URL;
+  return ep?.playbackId && config.bunnyCdnHost ? bunnySource(`https://${config.bunnyCdnHost}/${ep.playbackId}/playlist.m3u8`) : VIDEO_URL;
+}
+
+/**
+ * Bunny Stream refuse les lectures qui ne viennent pas du site (protection anti-vol, erreur 403).
+ * Le navigateur envoie l'origine tout seul ; l'app sur téléphone doit l'indiquer elle-même.
+ */
+export function bunnySource(uri: string) {
+  const { Platform } = require('react-native');
+  return Platform.OS === 'web' ? uri : { uri, headers: { Referer: 'https://www.cinesagatv.com/' } };
 }
 
 const epTitles = [

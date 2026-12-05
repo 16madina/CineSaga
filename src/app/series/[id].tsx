@@ -1,5 +1,6 @@
+import { useCatalog } from '../../catalog';
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, Share, useWindowDimensions, StyleSheet, Text, Platform } from 'react-native';
+import { View, ScrollView, Pressable, Share, useWindowDimensions, StyleSheet, Text, Platform, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -63,7 +64,7 @@ function Segmented({ value, onChange }: { value: (typeof TABS)[number]; onChange
   );
 }
 
-export default function SeriesDetail() {
+function SeriesDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = byId(id);
   const { width: W } = useWindowDimensions();
@@ -348,4 +349,18 @@ export default function SeriesDetail() {
       <UnlockSheet p={p} episode={unlockFor} onClose={() => setUnlockFor(null)} onUnlocked={(e) => router.push(`/player/${p.id}?ep=${e.number}`)} />
     </View>
   );
+}
+
+/** Attend le catalogue en ligne : une production de créateur n'est connue qu'une fois chargé (évite le plantage) */
+export default function SeriesDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { status } = useCatalog();
+  if (!byId(id)) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#09090B', alignItems: 'center', justifyContent: 'center' }}>
+        {status === 'loading' ? <ActivityIndicator color="#D9B77C" /> : <Text style={{ color: 'rgba(245,241,233,0.7)' }}>Cette production n’est pas disponible.</Text>}
+      </View>
+    );
+  }
+  return <SeriesDetailScreen />;
 }
