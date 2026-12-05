@@ -1,4 +1,5 @@
 import React from 'react';
+import { Emblem } from './Emblem';
 import { View, ScrollView, Text, Pressable, Linking, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +22,7 @@ export function LegalPage({ title, intro, sections, children }: { title: string;
             <Pressable hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
               <ChevronLeft size={26} strokeWidth={1.6} color={colors.ivory} />
             </Pressable>
-            <Play size={15} fill={colors.gold} color={colors.gold} />
+            <Emblem size={28} />
             <Text style={{ fontFamily: fonts.displayRegular, fontSize: 22, color: colors.ivory }}>Ciné <Text style={{ color: colors.gold }}>Saga</Text></Text>
           </View>
           <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 30, color: colors.ivory, marginTop: 14 }}>{title}</Text>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Emblem } from './Emblem';
 import { View, Pressable, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,7 +11,7 @@ import { tap } from './ui';
 export function Brand() {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Ionicons name="play" size={18} color={colors.gold} />
+      <Emblem size={30} />
       <Text style={{ fontFamily: fonts.displayRegular, fontSize: 24, color: colors.ivory }}>
         Ciné <Text style={{ color: colors.gold }}>Saga</Text>
       </Text>

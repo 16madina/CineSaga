@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { Emblem } from '../../components/Emblem';
 import { View, ScrollView, Pressable, Text, TextInput, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -95,7 +96,7 @@ export default function Creators() {
         {/* En-tête */}
         <View style={{ paddingHorizontal: G + 6, height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-            <Play size={17} fill={colors.gold} color={colors.gold} />
+            <Emblem size={30} />
             <Text style={{ fontFamily: fonts.displayRegular, fontSize: 25, color: colors.ivory, letterSpacing: -0.3 }}>
               Ciné <Text style={{ color: colors.gold }}>Saga</Text>
             </Text>

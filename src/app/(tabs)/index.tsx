@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Emblem } from '../../components/Emblem';
 import { View, ScrollView, FlatList, useWindowDimensions, Pressable, Text, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -206,7 +207,8 @@ export default function Home() {
   const y = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => { y.value = e.contentOffset.y; });
   const headerGlass = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [heroH * 0.35, heroH * 0.75], [0, 1], 'clamp') }));
-  const heroParallax = useAnimatedStyle(() => ({ transform: [{ translateY: interpolate(y.value, [-200, 0, heroH], [-60, 0, heroH * 0.35]) }] }));
+  // l'affiche défile normalement avec la page (plus de parallaxe qui la coupait) et s'atténue doucement
+  const heroParallax = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, heroH * 0.85], [1, 0.4], 'clamp') }));
   const headerH = insets.top + 108;
 
   return (
@@ -299,7 +301,7 @@ export default function Home() {
 
         <View style={{ paddingTop: insets.top + 6, paddingHorizontal: G, height: insets.top + 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-            <Play size={17} fill={colors.gold} color={colors.gold} />
+            <Emblem size={30} />
             <Text style={{ fontFamily: fonts.displayRegular, fontSize: 25, color: colors.ivory, letterSpacing: -0.3 }}>
               Ciné <Text style={{ color: colors.gold }}>Saga</Text>
             </Text>

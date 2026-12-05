@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { Emblem } from '../../components/Emblem';
 import { View, ScrollView, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -134,7 +135,7 @@ export default function StudioDashboard() {
         </View>
         <Animated.View entering={FadeInDown.duration(450)} style={{ marginTop: -14, marginLeft: W * 0.2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Play size={16} fill={colors.gold} color={colors.gold} />
+            <Emblem size={29} />
             <Text style={{ fontFamily: fonts.displayRegular, fontSize: 24, color: colors.ivory }}>Ciné<Text style={{ color: colors.gold }}>Saga</Text></Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 }}>
