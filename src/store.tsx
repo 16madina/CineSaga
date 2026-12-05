@@ -21,6 +21,8 @@ interface State {
   application: Record<string, any> | null;
   submitApplication: (a: Record<string, any>) => Promise<boolean>;
   userId: string | null;
+  /** true une fois la session et le profil chargés (évite les redirections trop tôt) */
+  ready: boolean;
   isAdmin: boolean;
   displayName: string;
   email: string;
@@ -61,6 +63,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [partnerStatus, setPartnerStatus] = useState<PartnerStatus>('aucun');
   const [application, setApplication] = useState<Record<string, any> | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   // rôle administrateur : vérifié par le serveur (fonction is_admin), jamais déduit côté app
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
@@ -95,6 +98,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // déconnexion : on efface toutes les données personnelles de l'écran
         setDisplayName('Invité'); setCredits(0); setPremium(false); setProducer(false); setPartnerStatus('aucun');
         setMyList([]); setFollowing([]); setUnlocked([]); setPurchases([]); setProg({}); setBlocked([]); setApplication(null);
+        setReady(true);
         return;
       }
       const [prof, wl, fo, pg, un, bl] = await Promise.all([
@@ -132,6 +136,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         prog[slug] = { episode: num, percent: r.completed ? 1 : Math.min(1, r.position_sec / dur) };
       }
       setProg(prog);
+      setReady(true);
     };
     supabase.auth.getSession().then(({ data }) => apply(data.session));
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => { apply(session); });
@@ -248,7 +253,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider
       value={{
-        userId, isAdmin, displayName, email, memberSince, signOut, deleteAccount, blocked, toggleBlock, report, partnerStatus, setPartnerStatus, activateCode, application, submitApplication,
+        userId, ready, isAdmin, displayName, email, memberSince, signOut, deleteAccount, blocked, toggleBlock, report, partnerStatus, setPartnerStatus, activateCode, application, submitApplication,
         loggedIn, setLoggedIn, premium, setPremium, isProducer, setProducer,
         // les crédits ne s'ajoutent que via un achat validé par l'App Store / Google Play (à brancher)
         credits, addCredits: () => { showToast('Achat de crédits disponible prochainement'); },
