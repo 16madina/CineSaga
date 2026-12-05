@@ -17,10 +17,14 @@ Deno.serve(async (req) => {
   if (!u) return json({ error: 'not_authenticated' }, 401);
 
   const { episode_id, production_id, kind, size_mb } = await req.json().catch(() => ({}));
+  // l'administratrice peut envoyer et resynchroniser les vidéos de toutes les productions
+  const { data: adm } = await admin.from('admins').select('user_id').eq('user_id', u.id).maybeSingle();
+  const isAdmin = !!adm;
 
   // resynchronisation : interroge Bunny sur les vidéos du créateur encore « non prêtes » (signal perdu, etc.)
   if (kind === 'sync') {
-    const { data: prs } = await admin.from('productions').select('id, trailer_asset_id, trailer_playback_id, producers!inner(owner_id), episodes(id, video_asset_id, status)').eq('producers.owner_id', u.id);
+    const q = admin.from('productions').select('id, trailer_asset_id, trailer_playback_id, producers!inner(owner_id), episodes(id, video_asset_id, status)');
+    const { data: prs } = isAdmin ? await q : await q.eq('producers.owner_id', u.id);
     const status = async (guid: string) => {
       const r = await fetch(`https://video.bunnycdn.com/library/${LIB}/videos/${guid}`, { headers: { AccessKey: KEY } });
       return r.ok ? await r.json() : null;
@@ -56,14 +60,14 @@ Deno.serve(async (req) => {
     if (kind === 'trailer') {
       const { data: pr } = await admin.from('productions').select('id, title, trailer_asset_id, producers(owner_id)').eq('id', production_id).maybeSingle();
       // deno-lint-ignore no-explicit-any
-      if (!pr || (pr as any).producers?.owner_id !== u.id) return json({ error: 'forbidden' }, 403);
+      if (!pr || ((pr as any).producers?.owner_id !== u.id && !isAdmin)) return json({ error: 'forbidden' }, 403);
       title = `${pr.title} — Bande-annonce`;
       guid = pr.trailer_asset_id ?? await mkVideo(title);
       await admin.from('productions').update({ trailer_asset_id: guid }).eq('id', pr.id);
     } else {
       const { data: ep } = await admin.from('episodes').select('id, number, title, video_asset_id, productions(title, producers(owner_id))').eq('id', episode_id).maybeSingle();
       // deno-lint-ignore no-explicit-any
-      if (!ep || (ep as any).productions?.producers?.owner_id !== u.id) return json({ error: 'forbidden' }, 403);
+      if (!ep || ((ep as any).productions?.producers?.owner_id !== u.id && !isAdmin)) return json({ error: 'forbidden' }, 403);
       // deno-lint-ignore no-explicit-any
       title = `${(ep as any).productions?.title ?? 'Ciné Saga'} — Ép. ${ep.number} ${ep.title ?? ''}`.trim();
       guid = ep.video_asset_id ?? await mkVideo(title);

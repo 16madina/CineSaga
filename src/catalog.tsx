@@ -77,7 +77,8 @@ async function fetchCatalog() {
     const l = localProd.get(r.slug);
     const episodes = (epsByProd.get(r.id) ?? [])
       // productions de créateurs (absentes du catalogue intégré) : seuls les épisodes dont la vidéo est prête sont visibles
-      .filter((e) => l || e.playbackId)
+      // dès qu'une vraie vidéo existe, seuls les épisodes prêts sont visibles (sinon : catalogue de démonstration)
+      .filter((e, _i, all) => (l && !all.some((x) => x.playbackId)) || e.playbackId)
       .map((e) => {
         const id = `${r.slug}-e${e.number}`;
         dbIds.episode.set(id, (e as any).dbId);

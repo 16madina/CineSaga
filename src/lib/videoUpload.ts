@@ -20,7 +20,7 @@ async function allowed() {
 
 export async function pickVideos(multiple = true): Promise<PickedVideo[]> {
   if (!(await allowed())) return [];
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsMultipleSelection: multiple, quality: 1, videoExportPreset: ImagePicker.VideoExportPreset.Passthrough });
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsMultipleSelection: multiple, orderedSelection: true, selectionLimit: multiple ? 0 : 1, quality: 1, videoExportPreset: ImagePicker.VideoExportPreset.Passthrough });
   if (r.canceled) return [];
   return r.assets.map((a, i) => ({
     uri: a.uri,

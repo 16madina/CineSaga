@@ -285,6 +285,7 @@ export default function Admin() {
               {[['soumise', 'À valider'], ['publiee', 'Publiées'], ['refusee', 'Refusées'], ['tous', 'Toutes']].map(([k, l]) => (
                 <Btn key={k} label={l} gold={pendFilter === k} onPress={() => setPendFilter(k)} />
               ))}
+              <Btn label="Importer des vidéos" I={Film} onPress={() => router.push('/admin/import')} />
             </View>
             {!pend.length && !loading && <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: dim, textAlign: 'center', marginTop: 30 }}>Aucune production à valider.</Text>}
             {pend.map((p) => {
