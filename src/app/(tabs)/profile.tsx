@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Play, Bell, Settings, BadgeCheck, Crown, Pencil, Clapperboard, CirclePlay, Clock, CircleCheck, Download, User, CreditCard,
-  MonitorSmartphone, Globe, Users, CircleHelp, Info, ChevronRight, LogOut, Film, LucideIcon,
+  MonitorSmartphone, Globe, Users, ShieldCheck, CircleHelp, Info, ChevronRight, LogOut, Film, LucideIcon,
 } from 'lucide-react-native';
 import { useStore } from '../../store';
 import { colors, fonts, goldGradient } from '../../theme';
@@ -178,6 +178,18 @@ export default function Profile() {
 
         {/* Menu */}
         <View style={{ paddingHorizontal: G, marginTop: 16, gap: 9 }}>
+          {s.isAdmin && (
+            <Pressable onPress={() => { tap(); router.push('/admin'); }} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1, shadowColor: colors.gold, shadowOpacity: 0.4, shadowRadius: 12 })}>
+              <LinearGradient colors={goldGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 62, borderRadius: 20, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 16 }}>
+                <ShieldCheck size={26} strokeWidth={1.7} color={colors.black} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: colors.black }}>Administration</Text>
+                  <Text style={{ fontFamily: fonts.medium, fontSize: 12.5, color: 'rgba(9,9,11,0.7)' }}>Utilisateurs, créateurs, signalements, revenus</Text>
+                </View>
+                <ChevronRight size={22} strokeWidth={2} color={colors.black} />
+              </LinearGradient>
+            </Pressable>
+          )}
           <MenuRow Icon={User} t="Mon compte" d="Infos personnelles, e-mail, mot de passe" onPress={() => router.push('/account')} />
           <MenuRow Icon={CreditCard} t="Paiements et abonnements" d="Premium, crédits, historique d'achats" onPress={() => router.push('/shop')} />
           <MenuRow Icon={Download} t="Mes téléchargements" d="Regarder hors connexion" onPress={() => router.navigate('/list')} />

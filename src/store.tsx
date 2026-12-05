@@ -24,6 +24,7 @@ interface State {
   application: Record<string, any> | null;
   submitApplication: (a: Record<string, any>) => void;
   userId: string | null;
+  isAdmin: boolean;
   displayName: string;
   email: string;
   signOut: () => Promise<void>;
@@ -62,6 +63,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [partnerStatus, setPartnerStatus] = useState<PartnerStatus>('aucun');
   const [application, setApplication] = useState<Record<string, any> | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  // rôle administrateur : vérifié par le serveur (fonction is_admin), jamais déduit côté app
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    if (!userId) { setIsAdmin(false); return; }
+    supabase.rpc('is_admin').then(({ data }) => setIsAdmin(data === true), () => setIsAdmin(false));
+  }, [userId]);
   const [displayName, setDisplayName] = useState('Invité');
   const [email, setEmail] = useState('');
   const [premium, setPremium] = useState(true);
@@ -141,7 +148,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (r === 'ok') { setPartnerStatus('actif'); setProducer(true); }
     return r;
   };
-  const submitApplication = (a: Record<string, any>) => { setApplication({ ...a, submittedAt: new Date().toISOString() }); setPartnerStatus('en_attente'); };
+  const submitApplication = (a: Record<string, any>) => {
+    setApplication({ ...a, submittedAt: new Date().toISOString() }); setPartnerStatus('en_attente');
+    if (userId) supabase.from('partner_applications').insert({ data: a }).then(({ error }) => error && console.warn(error));
+  };
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -210,7 +220,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider
       value={{
-        userId, displayName, email, signOut, deleteAccount, blocked, toggleBlock, report, partnerStatus, setPartnerStatus, activateCode, application, submitApplication,
+        userId, isAdmin, displayName, email, signOut, deleteAccount, blocked, toggleBlock, report, partnerStatus, setPartnerStatus, activateCode, application, submitApplication,
         loggedIn, setLoggedIn, premium, setPremium, isProducer, setProducer,
         credits, addCredits: (n) => { setCredits((c) => c + n); showToast(`+${n} crédits ajoutés`); },
         myList, toggleList, following, toggleFollow, unlocked, unlockEpisode, unlockAll,
