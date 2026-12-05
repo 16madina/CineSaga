@@ -1,41 +1,164 @@
-import React from 'react';
-import { View, Pressable } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Pressable, ActivityIndicator, RefreshControl, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { productionsOf } from '../../data';
+import { Image } from 'expo-image';
 import { colors, space, radius } from '../../theme';
-import { T, Glass, GoldButton, Screen, ScreenHeader } from '../../components/ui';
-import { PosterArt } from '../../components/Poster';
+import { T, Glass, GoldButton, Screen, ScreenHeader, tap } from '../../components/ui';
+import { supabase } from '../../lib/supabase';
+import { useStore } from '../../store';
+import { pickVideos, compressVideo, uploadEpisodeVideo, uploadTrailer } from '../../lib/videoUpload';
 
+type Ep = { id: string; number: number; title: string; status: 'import' | 'encodage' | 'pret' | 'erreur'; video_asset_id: string | null; duration_sec: number };
+type Prod = {
+  id: string; slug: string; title: string; type: string; status: string; poster_url: string | null;
+  trailer_asset_id: string | null; trailer_playback_id: string | null; created_at: string; episodes: Ep[];
+};
+
+const PROD_STATUS: Record<string, [string, string]> = {
+  brouillon: ['Brouillon', colors.ivoryDim], soumise: ['En validation', colors.gold], publiee: ['En ligne', colors.success],
+  refusee: ['Refusée', colors.danger], programmee: ['Programmée', colors.gold],
+};
+const EP_STATUS: Record<Ep['status'], [string, string]> = {
+  import: ['Vidéo manquante', colors.danger], encodage: ['Optimisation…', colors.gold], pret: ['Prête', colors.success], erreur: ['Erreur Bunny', colors.danger],
+};
+const TYPE: Record<string, string> = { film: 'Film', serie: 'Série', mini_serie: 'Mini-série' };
+
+/** Mes productions : les vraies productions du créateur, l'état de chaque vidéo, et le renvoi d'une vidéo manquante */
 export default function MyProductions() {
-  const mine = productionsOf('babi-films');
+  const s = useStore();
+  const [list, setList] = useState<Prod[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState<Record<string, string>>({}); // id épisode / bande-annonce → progression affichée
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async (sync = false) => {
+    if (sync) await supabase.functions.invoke('bunny-upload', { body: { kind: 'sync' } }).catch(() => {});
+    const { data, error } = await supabase
+      .from('productions')
+      .select('id, slug, title, type, status, poster_url, trailer_asset_id, trailer_playback_id, created_at, producers!inner(owner_id), episodes(id, number, title, status, video_asset_id, duration_sec)')
+      .eq('producers.owner_id', s.userId ?? '')
+      .order('created_at', { ascending: false });
+    if (error) { s.showToast('Chargement impossible'); setList([]); return; }
+    setList(((data ?? []) as any[]).map((p) => ({ ...p, episodes: [...(p.episodes ?? [])].sort((a: Ep, b: Ep) => a.number - b.number) })));
+  }, [s]);
+
+  // chargement initial (asynchrone, après le premier affichage) avec resynchronisation Bunny
+  useEffect(() => { if (!s.userId) return; const t = setTimeout(() => load(true), 0); return () => clearTimeout(t); }, [s.userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const refresh = async () => { setRefreshing(true); await load(true); setRefreshing(false); };
+
+  /** Renvoie (ou envoie pour la première fois) la vidéo d'un épisode ou la bande-annonce */
+  const resend = async (key: string, kind: 'episode' | 'trailer', id: string) => {
+    if (busy[key]) return;
+    const [v] = await pickVideos(false);
+    if (!v) return;
+    if (kind === 'trailer' && v.durationSec > 200) return s.showToast('La bande-annonce doit durer 3 minutes maximum');
+    const set = (msg: string | null) => setBusy((b) => { const n = { ...b }; if (msg) n[key] = msg; else delete n[key]; return n; });
+    try {
+      set('Compression… 0 %');
+      const uri = await compressVideo(v.uri, (p) => set(`Compression… ${Math.round(p * 100)} %`));
+      set('Envoi… 0 %');
+      const onP = (p: number) => set(`Envoi… ${Math.round(p * 100)} %`);
+      if (kind === 'trailer') await uploadTrailer(id, v, uri, onP); else await uploadEpisodeVideo(id, v, uri, onP);
+      set(null);
+      s.showToast('Vidéo envoyée · optimisation en cours');
+      load();
+    } catch (e: any) {
+      set(null);
+      s.showToast(e?.message ?? 'Envoi interrompu');
+    }
+  };
+
+  const nb = (st: string) => (list ?? []).filter((p) => p.status === st).length;
+  const subtitle = list ? `${nb('publiee')} en ligne · ${nb('soumise')} en validation · ${nb('brouillon')} brouillon(s)` : 'Chargement…';
+
   return (
-    <Screen header={<ScreenHeader title="Mes productions" subtitle={`${mine.length} publiées · 1 brouillon`} />}>
-      <View style={{ paddingHorizontal: space.xl }}>
-        <Pressable onPress={() => router.push('/studio/create')}>
-          <Glass style={{ flexDirection: 'row', alignItems: 'center', padding: space.lg, gap: 12, marginBottom: 12, borderColor: colors.goldBorder }}>
-            <Ionicons name="document-text-outline" size={22} color={colors.gold} />
-            <View style={{ flex: 1 }}><T v="label">Les Nuits de Treichville</T><T v="caption">Brouillon · étape 2/5 · enregistré automatiquement</T></View>
-            <T v="caption" style={{ color: colors.gold }}>Reprendre</T>
+    <Screen scroll={false} header={<ScreenHeader title="Mes productions" subtitle={subtitle} />}>
+      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.gold} />} contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: 40 }}>
+        {!list && <ActivityIndicator color={colors.gold} style={{ marginTop: 40 }} />}
+
+        {list?.length === 0 && (
+          <Glass style={{ padding: space.xl, alignItems: 'center', gap: 8, marginBottom: space.lg }}>
+            <Ionicons name="film-outline" size={30} color={colors.gold} />
+            <T v="label">Créez votre première production</T>
+            <T v="caption" style={{ textAlign: 'center' }}>Ajoutez une affiche, une bande-annonce et vos épisodes : ils apparaîtront ici.</T>
           </Glass>
-        </Pressable>
-        {mine.map((p, i) => (
-          <Pressable key={p.id} onPress={() => router.push(`/series/${p.id}`)}>
-            <Glass style={{ flexDirection: 'row', padding: 10, gap: 14, marginBottom: 12, alignItems: 'center' }}>
-              <View style={{ borderRadius: radius.sm, overflow: 'hidden' }}><PosterArt p={p} width={64} height={90} showTitle={false} /></View>
-              <View style={{ flex: 1, gap: 3 }}>
-                <T v="label">{p.title}</T>
-                <T v="caption">{p.type} · {p.episodes.length} épisode(s)</T>
-                <T v="caption" style={{ color: colors.ivoryDim }}>{(812000 / (i + 1)).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} vues · ★ {p.rating}</T>
-              </View>
-              <View style={{ backgroundColor: 'rgba(127,203,143,0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-                <T v="caption" style={{ color: colors.success }}>Publié</T>
-              </View>
+        )}
+
+        {list?.map((p) => {
+          const [stLabel, stColor] = PROD_STATUS[p.status] ?? [p.status, colors.ivoryDim];
+          const ready = p.episodes.filter((e) => e.status === 'pret').length;
+          const missing = p.episodes.filter((e) => e.status === 'import' || e.status === 'erreur').length;
+          const isOpen = open === p.id;
+          return (
+            <Glass key={p.id} style={{ padding: 10, marginBottom: 12 }}>
+              <Pressable onPress={() => { tap(); setOpen(isOpen ? null : p.id); }} style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+                <View style={{ width: 64, height: 96, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: '#2A1A0E', alignItems: 'center', justifyContent: 'center' }}>
+                  {p.poster_url ? <Image source={{ uri: p.poster_url }} style={{ width: 64, height: 96 }} contentFit="cover" /> : <Ionicons name="image-outline" size={22} color={colors.ivoryFaint} />}
+                </View>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <T v="label" numberOfLines={2}>{p.title}</T>
+                  <T v="caption">{TYPE[p.type] ?? p.type} · {ready}/{p.episodes.length} épisode(s) prêt(s)</T>
+                  {missing > 0 && <T v="caption" style={{ color: colors.danger }}>{missing} vidéo(s) à envoyer</T>}
+                  <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.06)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginTop: 2 }}>
+                    <T v="caption" style={{ color: stColor }}>{stLabel}</T>
+                  </View>
+                </View>
+                <Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.ivoryDim} />
+              </Pressable>
+
+              {isOpen && (
+                <View style={{ marginTop: 10, borderTopWidth: 1, borderColor: 'rgba(217,183,124,0.15)' }}>
+                  {/* bande-annonce */}
+                  <Row icon="film-outline" title="Bande-annonce"
+                    status={busy[`t-${p.id}`] ?? (p.trailer_playback_id ? 'Prête' : p.trailer_asset_id ? 'Optimisation…' : 'Aucune')}
+                    color={p.trailer_playback_id ? colors.success : p.trailer_asset_id ? colors.gold : colors.ivoryDim}
+                    action={busy[`t-${p.id}`] ? undefined : p.trailer_playback_id ? 'Remplacer' : 'Envoyer'}
+                    onAction={() => resend(`t-${p.id}`, 'trailer', p.id)} />
+                  {/* épisodes */}
+                  {p.episodes.map((e) => {
+                    const [l, c] = EP_STATUS[e.status] ?? [e.status, colors.ivoryDim];
+                    const dur = e.duration_sec ? ` · ${Math.floor(e.duration_sec / 60)} min ${e.duration_sec % 60} s` : '';
+                    return (
+                      <Row key={e.id} icon={e.status === 'pret' ? 'checkmark-circle' : 'cloud-upload-outline'} title={`Ép. ${e.number} · ${e.title}`}
+                        status={busy[e.id] ?? `${l}${dur}`} color={busy[e.id] ? colors.gold : c}
+                        action={busy[e.id] ? undefined : e.status === 'pret' ? 'Remplacer' : e.status === 'encodage' ? undefined : 'Envoyer la vidéo'}
+                        onAction={() => resend(e.id, 'episode', e.id)} />
+                    );
+                  })}
+                  {p.status === 'publiee' && (
+                    <Pressable onPress={() => router.push(`/series/${p.slug}`)} style={{ paddingTop: 12, alignItems: 'center' }}>
+                      <T v="small" style={{ color: colors.gold }}>Voir la fiche publique</T>
+                    </Pressable>
+                  )}
+                  {p.status === 'soumise' && <T v="caption" style={{ paddingTop: 10, textAlign: 'center' }}>En attente de validation par l’équipe Ciné Saga.</T>}
+                </View>
+              )}
             </Glass>
-          </Pressable>
-        ))}
-        <GoldButton label="Créer une production" icon="add" style={{ marginTop: space.md }} onPress={() => router.push('/studio/create')} />
-      </View>
+          );
+        })}
+
+        <T v="caption" style={{ textAlign: 'center', marginVertical: space.md }}>Tirez vers le bas pour actualiser l’état des vidéos.</T>
+        <GoldButton label="Créer une production" icon="add" onPress={() => router.push('/studio/create')} />
+      </ScrollView>
     </Screen>
+  );
+}
+
+function Row({ icon, title, status, color, action, onAction }: { icon: any; title: string; status: string; color: string; action?: string; onAction: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
+      <Ionicons name={icon} size={18} color={color} />
+      <View style={{ flex: 1 }}>
+        <T v="small" numberOfLines={1}>{title}</T>
+        <T v="caption" style={{ color }}>{status}</T>
+      </View>
+      {action && (
+        <Pressable onPress={() => { tap(); onAction(); }} hitSlop={8} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.goldBorder }}>
+          <T v="caption" style={{ color: colors.gold }}>{action}</T>
+        </Pressable>
+      )}
+    </View>
   );
 }
