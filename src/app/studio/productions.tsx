@@ -34,12 +34,17 @@ export default function MyProductions() {
 
   const load = useCallback(async (sync = false) => {
     if (sync) await supabase.functions.invoke('bunny-upload', { body: { kind: 'sync' } }).catch(() => {});
-    const { data, error } = await supabase
-      .from('productions')
-      .select('id, slug, title, type, status, poster_url, trailer_asset_id, trailer_playback_id, created_at, producers!inner(owner_id), episodes(id, number, title, status, video_asset_id, duration_sec)')
-      .eq('producers.owner_id', s.userId ?? '')
-      .order('created_at', { ascending: false });
-    if (error) { s.showToast('Chargement impossible'); setList([]); return; }
+    // 1) les chaînes du créateur, 2) leurs productions (requêtes simples, sans filtre imbriqué)
+    const { data: chans, error: e1 } = await supabase.from('producers').select('id').eq('owner_id', s.userId ?? '');
+    const ids = (chans ?? []).map((c) => c.id);
+    const { data, error: e2 } = ids.length
+      ? await supabase.from('productions')
+          .select('id, slug, title, type, status, poster_url, trailer_asset_id, trailer_playback_id, created_at, episodes(id, number, title, status, video_asset_id, duration_sec)')
+          .in('producer_id', ids).order('created_at', { ascending: false })
+      : { data: [], error: null };
+    const error = e1 || e2;
+    if (error) console.warn('Mes productions', error);
+    if (error) { s.showToast(`Chargement impossible : ${error.message}`); setList([]); return; }
     setList(((data ?? []) as any[]).map((p) => ({ ...p, episodes: [...(p.episodes ?? [])].sort((a: Ep, b: Ep) => a.number - b.number) })));
   }, [s]);
 
