@@ -18,6 +18,32 @@ Deno.serve(async (req) => {
 
   const { episode_id, production_id, kind, size_mb } = await req.json().catch(() => ({}));
 
+  // resynchronisation : interroge Bunny sur les vidéos du créateur encore « non prêtes » (signal perdu, etc.)
+  if (kind === 'sync') {
+    const { data: prs } = await admin.from('productions').select('id, trailer_asset_id, trailer_playback_id, producers!inner(owner_id), episodes(id, video_asset_id, status)').eq('producers.owner_id', u.id);
+    const status = async (guid: string) => {
+      const r = await fetch(`https://video.bunnycdn.com/library/${LIB}/videos/${guid}`, { headers: { AccessKey: KEY } });
+      return r.ok ? await r.json() : null;
+    };
+    let updated = 0;
+    // deno-lint-ignore no-explicit-any
+    for (const pr of (prs ?? []) as any[]) {
+      if (pr.trailer_asset_id && !pr.trailer_playback_id) {
+        const v = await status(pr.trailer_asset_id);
+        if (v?.status === 3 || v?.status === 4) { await admin.from('productions').update({ trailer_playback_id: pr.trailer_asset_id }).eq('id', pr.id); updated++; }
+      }
+      for (const ep of pr.episodes ?? []) {
+        if (!ep.video_asset_id || ep.status === 'pret') continue;
+        const v = await status(ep.video_asset_id);
+        if (!v) continue;
+        const patch = v.status === 3 || v.status === 4 ? { status: 'pret', playback_id: ep.video_asset_id, duration_sec: Math.round(v.length ?? 0), upload_progress: 100 }
+          : v.status === 5 ? { status: 'erreur' } : v.status >= 1 ? { status: 'encodage' } : null;
+        if (patch && patch.status !== ep.status) { await admin.from('episodes').update(patch).eq('id', ep.id); updated++; }
+      }
+    }
+    return json({ updated });
+  }
+
   // deux cas : la vidéo d'un épisode, ou la bande-annonce d'une production — toujours une production du créateur
   let guid: string | null = null; let title = 'Ciné Saga';
   // deno-lint-ignore no-explicit-any
@@ -50,5 +76,5 @@ Deno.serve(async (req) => {
   const expire = Math.floor(Date.now() / 1000) + 6 * 3600;
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${LIB}${KEY}${expire}${guid}`));
   const signature = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return json({ endpoint: 'https://video.bunnycdn.com/tusupload', libraryId: LIB, videoId: guid, expire, signature });
+  return json({ endpoint: 'https://video.bunnycdn.com/tusupload', libraryId: LIB, videoId: guid, expire, signature, title });
 });

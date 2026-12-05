@@ -74,11 +74,14 @@ async function fetchCatalog() {
       };
     }
     const l = localProd.get(r.slug);
-    const episodes = (epsByProd.get(r.id) ?? []).map((e) => {
-      const id = `${r.slug}-e${e.number}`;
-      dbIds.episode.set(id, (e as any).dbId);
-      return { ...e, id };
-    });
+    const episodes = (epsByProd.get(r.id) ?? [])
+      // productions de créateurs (absentes du catalogue intégré) : seuls les épisodes dont la vidéo est prête sont visibles
+      .filter((e) => l || e.playbackId)
+      .map((e) => {
+        const id = `${r.slug}-e${e.number}`;
+        dbIds.episode.set(id, (e as any).dbId);
+        return { ...e, id };
+      });
     return {
       id: r.slug, trailerPlaybackId: r.trailer_playback_id ?? undefined, title: r.title, tagline: r.tagline ?? '', synopsis: r.synopsis ?? '',
       type: TYPE[r.type] ?? 'Série', genres: r.genres ?? [], year: r.release_year ?? new Date().getFullYear(),
@@ -87,7 +90,7 @@ async function fetchCatalog() {
       producerId: prSlug.get(r.producer_id) ?? '', rating: Number(r.rating), vertical: r.vertical,
       palette: l?.palette ?? DEFAULT_PALETTE, motif: l?.motif ?? 'film', episodes,
     };
-  });
+  }).filter((p) => p.episodes.length > 0); // une production sans aucun épisode prêt n'apparaît pas encore
 
   return { nextProducers, nextProductions };
 }

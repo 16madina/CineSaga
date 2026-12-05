@@ -78,7 +78,7 @@ async function uploadToBunny(body: Record<string, unknown>, v: PickedVideo, uri:
       retryDelays: [0, 3000, 10000, 30000, 60000],
       chunkSize: 25 * 1024 * 1024,
       headers: { AuthorizationSignature: data.signature, AuthorizationExpire: String(data.expire), VideoId: data.videoId, LibraryId: String(data.libraryId) },
-      metadata: { filetype: 'video/mp4', title: v.name },
+      metadata: { filetype: 'video/mp4', title: data.title ?? v.name },
       onProgress: (sent, total) => onProgress(total ? sent / total : 0),
       onError: (e) => reject(e),
       onSuccess: () => resolve(),
