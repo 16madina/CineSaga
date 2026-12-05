@@ -200,6 +200,12 @@ export default function MyProductions() {
                     color={p.trailer_playback_id ? colors.success : p.trailer_asset_id ? colors.gold : colors.ivoryDim}
                     action={busy[`t-${p.id}`] ? undefined : p.trailer_playback_id ? 'Remplacer' : 'Envoyer'}
                     onAction={() => resend(`t-${p.id}`, 'trailer', p.id)} />
+                  {p.trailer_playback_id && !busy[`t-${p.id}`] && (
+                    <Pressable onPress={() => router.push(`/studio/trailer/${p.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 28, paddingBottom: 8 }}>
+                      <Ionicons name="cut-outline" size={16} color={colors.gold} />
+                      <T v="caption" style={{ color: colors.gold }}>Choisir l’extrait de 10 s pour l’accueil</T>
+                    </Pressable>
+                  )}
                   {/* épisodes */}
                   {p.episodes.map((e) => {
                     const waiting = e.status === 'import' && !!e.video_asset_id;

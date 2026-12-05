@@ -26,6 +26,8 @@ export interface Production {
   id: string;
   /** bande-annonce Bunny Stream prête (aperçu automatique) */
   trailerPlaybackId?: string;
+  /** début (s) de l'extrait de 10 s choisi par le créateur pour l'aperçu */
+  trailerStart?: number;
   /** date de mise en ligne (ISO) — sert à la rangée « Nouveautés » */
   publishedAt?: string;
   title: string;

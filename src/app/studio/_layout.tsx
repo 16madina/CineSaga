@@ -28,5 +28,10 @@ export default function StudioLayout() {
   }, [allowed]);
 
   if (!open && (!s.ready || !allowed)) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.black } }} />;
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.black } }}>
+      {/* sélecteur d'extrait : le doigt glisse le cadre, pas l'écran (pas de retour par balayage) */}
+      <Stack.Screen name="trailer/[id]" options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />
+    </Stack>
+  );
 }

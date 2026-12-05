@@ -83,7 +83,7 @@ async function fetchCatalog() {
         return { ...e, id };
       });
     return {
-      id: r.slug, trailerPlaybackId: r.trailer_playback_id ?? undefined, publishedAt: r.published_at ?? r.created_at, title: r.title, tagline: r.tagline ?? '', synopsis: r.synopsis ?? '',
+      id: r.slug, trailerPlaybackId: r.trailer_playback_id ?? undefined, trailerStart: Number(r.trailer_preview_start ?? 0), publishedAt: r.published_at ?? r.created_at, title: r.title, tagline: r.tagline ?? '', synopsis: r.synopsis ?? '',
       type: TYPE[r.type] ?? 'Série', genres: r.genres ?? [], year: r.release_year ?? new Date().getFullYear(),
       age: r.age_rating, country: r.country ?? '', languages: (r.languages ?? []).map((c: string) => LANG[c] ?? c),
       origin: ORIGIN[r.origin] ?? 'Traditionnelle', original: r.is_original, free: r.is_free,
