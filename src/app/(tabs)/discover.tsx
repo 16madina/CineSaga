@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useCatalog } from '../../catalog';
 import { Emblem } from '../../components/Emblem';
 import { View, ScrollView, Pressable, Text, TextInput, Modal, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -166,6 +167,7 @@ function PickerSheet({ title, options, value, onPick, onClose }: { title: string
 /* ───────────── écran ───────────── */
 
 export default function Discover() {
+  const { version: catalogVersion } = useCatalog(); // re-rendu quand le catalogue en ligne change
   const { width: W } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const store = useStore();
@@ -179,9 +181,9 @@ export default function Discover() {
   const [collection, setCollection] = useState<null | 'originals' | 'top' | 'love'>(null);
   const [sheet, setSheet] = useState<null | 'country' | 'genre'>(null);
 
-  const countries = useMemo(() => [...new Set(productions.map((p) => p.country).filter(Boolean))].sort(), [productions.length]);
-  const genres = useMemo(() => [...new Set(productions.flatMap((p) => p.genres))].sort(), [productions.length]);
-  const ranked = useMemo(() => [...productions].sort((a, b) => b.rating - a.rating), [productions.length]);
+  const countries = useMemo(() => [...new Set(productions.map((p) => p.country).filter(Boolean))].sort(), [productions.length, catalogVersion]);
+  const genres = useMemo(() => [...new Set(productions.flatMap((p) => p.genres))].sort(), [productions.length, catalogVersion]);
+  const ranked = useMemo(() => [...productions].sort((a, b) => b.rating - a.rating), [productions.length, catalogVersion]);
   const resume = productions.filter((p) => store.progress[p.id] && store.progress[p.id].percent < 1);
 
   const filtering = !!(q.trim() || country || genre || premiumOnly || collection);

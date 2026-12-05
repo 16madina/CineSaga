@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useCatalog } from '../../catalog';
 import { Emblem } from '../../components/Emblem';
 import { View, ScrollView, Pressable, Text, TextInput, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -62,6 +63,7 @@ function Section({ title, list, width }: { title: string; list: Producer[]; widt
 }
 
 export default function Creators() {
+  const { version: catalogVersion } = useCatalog(); // re-rendu quand le catalogue en ligne change
   const { width: W } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const s = useStore();

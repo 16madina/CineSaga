@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useCatalog } from '../../catalog';
 import { Emblem } from '../../components/Emblem';
 import { View, ScrollView, Pressable, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -98,6 +99,7 @@ function ListCard({ p, w, subtitle, editing, onRemove, downloaded }: { p: Produc
 const duration = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`);
 
 export default function MyList() {
+  const { version: catalogVersion } = useCatalog(); // re-rendu quand le catalogue en ligne change
   const { width: W } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const s = useStore();
@@ -105,7 +107,7 @@ export default function MyList() {
   const [sortAZ, setSortAZ] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  const saved = useMemo(() => s.myList.map((id) => productions.find((p) => p.id === id)).filter(Boolean) as Production[], [s.myList, productions.length]);
+  const saved = useMemo(() => s.myList.map((id) => productions.find((p) => p.id === id)).filter(Boolean) as Production[], [s.myList, productions.length, catalogVersion]);
   const series = saved.filter((p) => p.type !== 'Film');
   const films = saved.filter((p) => p.type === 'Film');
   const downloaded = productions.filter((p) => p.episodes.some((e) => s.downloads.includes(e.id)));

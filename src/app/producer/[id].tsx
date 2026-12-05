@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useCatalog } from '../../catalog';
 import { Alert, Platform } from 'react-native';
 import { View, ScrollView, Pressable, Text, Share, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -30,6 +31,7 @@ function RoundGlass({ children, onPress }: { children: React.ReactNode; onPress:
 }
 
 export default function CreatorProfile() {
+  const { version: catalogVersion } = useCatalog(); // re-rendu quand le catalogue en ligne change
   const { id } = useLocalSearchParams<{ id: string }>();
   const pr = producerById(id);
   const { width: W } = useWindowDimensions();

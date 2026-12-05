@@ -117,6 +117,16 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => { load(); }, []);
+  // retour dans l'app (après quelques secondes en arrière-plan) : le catalogue est rechargé pour refléter les changements
+  useEffect(() => {
+    const { AppState } = require('react-native');
+    let last = Date.now();
+    const sub = AppState.addEventListener('change', (st: string) => {
+      if (st === 'active' && Date.now() - last > 5000) load();
+      if (st !== 'active') last = Date.now();
+    });
+    return () => sub.remove();
+  }, []);
 
   return <Ctx.Provider value={{ status, version, reload: load }}>{children}</Ctx.Provider>;
 }

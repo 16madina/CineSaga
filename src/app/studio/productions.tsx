@@ -7,6 +7,7 @@ import { colors, space, radius, fonts } from '../../theme';
 import { T, Glass, GoldButton, Screen, ScreenHeader, tap } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { useStore } from '../../store';
+import { useCatalog } from '../../catalog';
 import { pickVideos, pickImage, uploadImage, compressVideo, uploadEpisodeVideo, uploadTrailer } from '../../lib/videoUpload';
 
 type Ep = { id: string; number: number; title: string; status: 'import' | 'encodage' | 'pret' | 'erreur'; video_asset_id: string | null; duration_sec: number };
@@ -28,6 +29,7 @@ const TYPE: Record<string, string> = { film: 'Film', serie: 'Série', mini_serie
 /** Mes productions : les vraies productions du créateur, l'état de chaque vidéo, et le renvoi d'une vidéo manquante */
 export default function MyProductions() {
   const s = useStore();
+  const catalog = useCatalog(); // rechargé après chaque modification : accueil, fiche et lecteur se mettent à jour
   const [list, setList] = useState<Prod[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<Record<string, string>>({}); // id épisode / bande-annonce → progression affichée
@@ -44,6 +46,7 @@ export default function MyProductions() {
     setList((l) => l?.map((p) => ({ ...p, episodes: p.episodes.map((e) => (e.id === edit.id ? { ...e, title } : e)) })) ?? null);
     setEdit(null);
     s.showToast('Épisode renommé');
+    catalog.reload();
   };
 
   /* ── infos de la série : titre, résumé, affiche, bannière (modifiables même après publication) ── */
@@ -53,6 +56,7 @@ export default function MyProductions() {
     const { error } = await supabase.rpc('studio_update_production', { p_id: id, p: patch });
     if (error) { s.showToast(/vide/.test(error.message) ? 'Le titre ne peut pas être vide' : 'Modification impossible'); return false; }
     patchProd(id, patch as Partial<Prod>);
+    catalog.reload();
     return true;
   };
   const saveProdText = async () => {
