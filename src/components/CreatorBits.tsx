@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,9 +18,13 @@ export const fmtCount = (n: number) => n.toLocaleString('fr-FR');
 export function CreatorAvatar({ pr, size }: { pr: Producer; size: number }) {
   return (
     <LinearGradient colors={goldGradient} style={{ width: size, height: size, borderRadius: size / 2, padding: 2 }}>
-      <LinearGradient colors={[pr.palette[0], '#120A06']} style={{ flex: 1, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontFamily: fonts.display, fontSize: size * 0.42, color: colors.gold }}>{pr.name[0]}</Text>
-      </LinearGradient>
+      {pr.avatarUrl
+        ? <Image source={{ uri: pr.avatarUrl }} style={{ flex: 1, borderRadius: size / 2 }} contentFit="cover" transition={250} />
+        : (
+          <LinearGradient colors={[pr.palette[0], '#120A06']} style={{ flex: 1, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: fonts.display, fontSize: size * 0.42, color: colors.gold }}>{pr.name[0]}</Text>
+          </LinearGradient>
+        )}
     </LinearGradient>
   );
 }

@@ -31,7 +31,7 @@ export default function Account() {
         <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: 'rgba(245,241,233,0.6)', marginTop: 4 }}>Infos personnelles, sécurité et confidentialité</Text>
 
         <Text style={{ fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1.5, color: colors.gold, marginTop: 26 }}>INFORMATIONS</Text>
-        <LinkRow Icon={User} t="Nom" d={s.displayName || '—'} onPress={() => s.showToast('Modification du nom : bientôt disponible')} />
+        <LinkRow Icon={User} t="Nom" d={s.displayName || '—'} onPress={() => router.push('/profile-edit')} />
         <LinkRow Icon={Mail} t="Adresse e-mail" d={s.email || '—'} onPress={() => {}} />
         <LinkRow Icon={KeyRound} t="Changer le mot de passe" d="Recevoir un lien par e-mail" onPress={resetPwd} />
 

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import React from 'react';
 import { Emblem } from '../../components/Emblem';
 import { View, ScrollView, Pressable, Text, StyleSheet, useWindowDimensions } from 'react-native';
@@ -100,7 +101,7 @@ export default function Profile() {
               <Bell size={23} strokeWidth={1.5} color={colors.ivory} />
               <View style={{ position: 'absolute', top: 0, right: 1, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.gold }} />
             </Pressable>
-            <Pressable hitSlop={10} onPress={() => { tap(); s.showToast('Réglages bientôt disponibles'); }}>
+            <Pressable hitSlop={10} onPress={() => { tap(); router.push(s.loggedIn ? '/profile-edit' : '/auth'); }}>
               <Settings size={23} strokeWidth={1.5} color={colors.ivory} />
             </Pressable>
           </View>
@@ -115,11 +116,15 @@ export default function Profile() {
         <View style={{ paddingHorizontal: G, marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ shadowColor: colors.gold, shadowOpacity: 0.55, shadowRadius: 16 }}>
             <LinearGradient colors={goldGradient} style={{ width: 96, height: 96, borderRadius: 48, padding: 3 }}>
-              <LinearGradient colors={['#5A3418', '#1A0E08']} style={{ flex: 1, borderRadius: 48, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: fonts.display, fontSize: 42, color: colors.gold }}>{name[0]}</Text>
-              </LinearGradient>
+              {s.avatarUrl
+                ? <Image source={{ uri: s.avatarUrl }} style={{ flex: 1, borderRadius: 48 }} contentFit="cover" transition={250} />
+                : (
+                  <LinearGradient colors={['#5A3418', '#1A0E08']} style={{ flex: 1, borderRadius: 48, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: fonts.display, fontSize: 42, color: colors.gold }}>{name[0]}</Text>
+                  </LinearGradient>
+                )}
             </LinearGradient>
-            <Pressable hitSlop={8} onPress={() => { tap(); s.showToast('Modifier la photo (bientôt)'); }}
+            <Pressable hitSlop={8} onPress={() => { tap(); router.push(s.loggedIn ? '/profile-edit' : '/auth'); }}
               style={{ position: 'absolute', right: -2, bottom: 2, width: 30, height: 30, borderRadius: 15, overflow: 'hidden' }}>
               <LinearGradient colors={goldGradient} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
                 <Pencil size={14} strokeWidth={2} color={colors.black} />

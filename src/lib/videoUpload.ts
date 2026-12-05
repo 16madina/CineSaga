@@ -44,6 +44,16 @@ export async function pickImage(aspect: [number, number]): Promise<PickedImage |
   return { uri: a.uri, width: a.width, height: a.height, mime: a.mimeType ?? 'image/jpeg', file: a.file };
 }
 
+/** Envoie une image dans un dossier de stockage (avatars/<utilisateur> ou posters/<chaîne>) et renvoie son adresse publique */
+export async function uploadToBucket(bucket: 'avatars' | 'posters', folder: string, name: string, img: PickedImage): Promise<string> {
+  const ext = img.mime.includes('png') ? 'png' : img.mime.includes('webp') ? 'webp' : 'jpg';
+  const path = `${folder}/${name}-${Date.now()}.${ext}`;
+  const body = Platform.OS === 'web' && img.file ? img.file : await (await fetch(img.uri)).arrayBuffer();
+  const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: img.mime, upsert: true });
+  if (error) throw new Error('Envoi de l’image impossible.');
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+
 /** Envoie une image dans le stockage Supabase (dossier de la chaîne) et renvoie son adresse publique */
 export async function uploadImage(producerId: string, productionId: string, kind: 'poster' | 'banner', img: PickedImage): Promise<string> {
   const ext = img.mime.includes('png') ? 'png' : img.mime.includes('webp') ? 'webp' : 'jpg';

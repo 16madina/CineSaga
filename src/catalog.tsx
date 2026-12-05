@@ -51,6 +51,7 @@ async function fetchCatalog() {
     return {
       id: r.slug, name: r.name, country: r.country ?? '', verified: r.verified,
       followers: r.followers_count || l?.followers || 0, bio: r.bio ?? '',
+      avatarUrl: r.avatar_url ?? undefined, bannerUrl: r.banner_url ?? undefined,
       palette: l?.palette ?? ['#3A2418', '#D9B77C'],
     };
   });

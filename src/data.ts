@@ -10,6 +10,10 @@ export interface Producer {
   followers: number;
   bio: string;
   palette: [string, string];
+  /** photo de la chaîne (envoyée par le créateur) */
+  avatarUrl?: string;
+  /** bannière de la chaîne publique */
+  bannerUrl?: string;
 }
 
 export interface Episode {

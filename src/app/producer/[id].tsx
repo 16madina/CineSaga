@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import React, { useState } from 'react';
 import { useCatalog } from '../../catalog';
 import { Alert, Platform } from 'react-native';
@@ -75,7 +76,8 @@ export default function CreatorProfile() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
         {/* Bannière */}
         <View style={{ height: bannerH, overflow: 'hidden' }}>
-          {cover ? <PosterArt p={cover} width={W} height={bannerH} variant="landscape" showTitle={false} />
+          {pr.bannerUrl ? <Image source={{ uri: pr.bannerUrl }} style={{ width: W, height: bannerH }} contentFit="cover" transition={250} />
+            : cover ? <PosterArt p={cover} width={W} height={bannerH} variant="landscape" showTitle={false} />
             : <LinearGradient colors={[pr.palette[0], colors.black]} style={StyleSheet.absoluteFill} />}
           <LinearGradient colors={['rgba(9,9,11,0.55)', 'rgba(9,9,11,0.15)', colors.black]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
         </View>

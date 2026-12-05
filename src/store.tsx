@@ -27,6 +27,9 @@ interface State {
   displayName: string;
   email: string;
   memberSince: string;
+  avatarUrl: string | null;
+  /** relit le profil (nom, photo) après une modification */
+  refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<boolean>;
   blocked: string[];
@@ -73,6 +76,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [displayName, setDisplayName] = useState('Invité');
   const [email, setEmail] = useState('');
   const [memberSince, setMemberSince] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   // aucune donnée fictive : tout vient de Supabase (ou de l'appareil pour les téléchargements)
   const [premium, setPremium] = useState(false);
   const [isProducer, setProducer] = useState(false);
@@ -96,13 +100,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setMemberSince(session?.user?.created_at ? new Date(session.user.created_at).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }) : '');
       if (!uid) {
         // déconnexion : on efface toutes les données personnelles de l'écran
-        setDisplayName('Invité'); setCredits(0); setPremium(false); setProducer(false); setPartnerStatus('aucun');
+        setDisplayName('Invité'); setAvatarUrl(null); setCredits(0); setPremium(false); setProducer(false); setPartnerStatus('aucun');
         setMyList([]); setFollowing([]); setUnlocked([]); setPurchases([]); setProg({}); setBlocked([]); setApplication(null);
         setReady(true);
         return;
       }
       const [prof, wl, fo, pg, un, bl] = await Promise.all([
-        supabase.from('profiles').select('display_name, credits, premium_until, is_producer, partner_status').eq('id', uid).maybeSingle(),
+        supabase.from('profiles').select('display_name, avatar_url, credits, premium_until, is_producer, partner_status').eq('id', uid).maybeSingle(),
         supabase.from('watchlist').select('production_id').order('created_at', { ascending: false }),
         supabase.from('follows').select('producer_id'),
         supabase.from('watch_progress').select('production_id, episode_id, position_sec, completed, updated_at').order('updated_at', { ascending: false }),
@@ -112,6 +116,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const slugOf = (m: Map<string, string>, id: string) => [...m].find(([, v]) => v === id)?.[0];
       if (prof.data) {
         setDisplayName(prof.data.display_name || session.user.email?.split('@')[0] || 'Membre');
+        setAvatarUrl(prof.data.avatar_url ?? null);
         setCredits(prof.data.credits);
         setPremium(!!prof.data.premium_until && new Date(prof.data.premium_until) > new Date());
         setProducer(prof.data.is_producer);
@@ -144,6 +149,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => { await supabase.auth.signOut(); };
+  const refreshProfile = async () => {
+    if (!userId) return;
+    const { data } = await supabase.from('profiles').select('display_name, avatar_url').eq('id', userId).maybeSingle();
+    if (data) { setDisplayName(data.display_name || 'Membre'); setAvatarUrl(data.avatar_url ?? null); }
+  };
   // modération (Apple 1.2 / Google UGC) : bloquer un créateur (enregistré côté serveur), signaler un contenu
   const toggleBlock = (id: string) => setBlocked((b) => {
     const has = b.includes(id); const prid = dbIds.producer.get(id);
@@ -253,7 +263,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider
       value={{
-        userId, ready, isAdmin, displayName, email, memberSince, signOut, deleteAccount, blocked, toggleBlock, report, partnerStatus, setPartnerStatus, activateCode, application, submitApplication,
+        userId, ready, isAdmin, displayName, email, memberSince, avatarUrl, refreshProfile, signOut, deleteAccount, blocked, toggleBlock, report, partnerStatus, setPartnerStatus, activateCode, application, submitApplication,
         loggedIn, setLoggedIn, premium, setPremium, isProducer, setProducer,
         // les crédits ne s'ajoutent que via un achat validé par l'App Store / Google Play (à brancher)
         credits, addCredits: () => { showToast('Achat de crédits disponible prochainement'); },
