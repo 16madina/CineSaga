@@ -11,6 +11,7 @@ import { Search, Bell, Play, Plus, Check, Info, ChevronRight } from 'lucide-reac
 import { productions, producers, Production } from '../../data';
 import { posterFor } from '../../posters';
 import { useStore } from '../../store';
+import { useCatalog } from '../../catalog';
 import { colors, fonts, goldGradient } from '../../theme';
 import { tap } from '../../components/ui';
 import { LiquidGlass, GlassEdge, Halo } from '../../components/LiquidGlass';
@@ -191,9 +192,13 @@ export default function Home() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('Pour vous');
   const [heroIdx, setHeroIdx] = useState(0);
 
+  // le catalogue en ligne arrive après le premier affichage : « version » force le recalcul
+  const { version } = useCatalog();
   const list = useMemo(() => productions.filter((p) =>
-    filter === 'Séries' ? p.type !== 'Film' : filter === 'Films' ? p.type === 'Film' : filter === 'Originals' ? p.original : true), [filter]);
-  const hero = (list.length ? list : productions).slice(0, 5);
+    filter === 'Séries' ? p.type !== 'Film' : filter === 'Films' ? p.type === 'Film' : filter === 'Originals' ? p.original : true), [filter, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  // nouveautés : les dernières mises en ligne d'abord
+  const newest = useMemo(() => [...list].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '')), [list]);
+  const hero = (newest.length ? newest : productions).slice(0, 5);
   const active = hero[Math.min(heroIdx, hero.length - 1)];
   const continueWatching = productions.filter((p) => store.progress[p.id] && store.progress[p.id].percent < 1);
 
@@ -251,7 +256,7 @@ export default function Home() {
         </Section>
 
         <Section title="Nouveautés" onMore={() => router.navigate('/discover')}>
-          <Rail data={[...list].reverse()} w={std} h={Math.round(std * 1.5)} />
+          <Rail data={newest} w={std} h={Math.round(std * 1.5)} />
         </Section>
 
         <Section title="Ciné Saga Originals">
