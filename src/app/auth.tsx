@@ -21,7 +21,7 @@ function Input({ icon, placeholder, secure, value, onChange }: { icon: any; plac
     <Glass radius={radius.md} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 52, gap: 10, marginBottom: 12 }}>
       <Ionicons name={icon} size={18} color={colors.ivoryDim} />
       <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.ivoryFaint} secureTextEntry={secure} autoCapitalize="none"
-        style={{ flex: 1, color: colors.ivory, fontFamily: fonts.regular, fontSize: 15 }} />
+        style={{ flex: 1, color: colors.ivory, fontFamily: fonts.regular, fontSize: 15, position: 'relative', zIndex: 1, height: '100%' }} />
     </Glass>
   );
 }

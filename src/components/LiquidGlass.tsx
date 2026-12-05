@@ -23,14 +23,16 @@ export function LiquidGlass({ children, style, radius = 24, level = 'regular', t
   children?: ReactNode; style?: StyleProp<ViewStyle>; radius?: number; level?: GlassLevel; tint?: string; edge?: boolean;
 }) {
   const L = LEVELS[level];
+  // web : les couches de verre passent derrière le contenu (sinon elles recouvrent et bloquent les champs de saisie)
+  const under = Platform.OS === 'web' ? ({ zIndex: -1 } as const) : null;
   return (
-    <View style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
-      <BlurView intensity={L.blur} tint="dark" experimentalBlurMethod={Platform.OS === 'android' ? 'dimezisBlurView' : undefined} style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint ?? L.fill }]} />
+    <View style={[{ borderRadius: radius, overflow: 'hidden' }, Platform.OS === 'web' && ({ isolation: 'isolate' } as any), style]}>
+      <BlurView intensity={L.blur} tint="dark" experimentalBlurMethod={Platform.OS === 'android' ? 'dimezisBlurView' : undefined} style={[StyleSheet.absoluteFill, under]} pointerEvents="none" />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, under, { backgroundColor: tint ?? L.fill }]} />
       <LinearGradient
         colors={[`rgba(255,255,255,${L.sheen})`, 'rgba(255,255,255,0.015)', 'rgba(255,255,255,0)']}
         locations={[0, 0.45, 1]}
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, under]}
         pointerEvents="none"
       />
       {edge && <GlassEdge radius={radius} />}
