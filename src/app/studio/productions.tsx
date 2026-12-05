@@ -7,11 +7,12 @@ import { colors, space, radius, fonts } from '../../theme';
 import { T, Glass, GoldButton, Screen, ScreenHeader, tap } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { useStore } from '../../store';
-import { pickVideos, compressVideo, uploadEpisodeVideo, uploadTrailer } from '../../lib/videoUpload';
+import { pickVideos, pickImage, uploadImage, compressVideo, uploadEpisodeVideo, uploadTrailer } from '../../lib/videoUpload';
 
 type Ep = { id: string; number: number; title: string; status: 'import' | 'encodage' | 'pret' | 'erreur'; video_asset_id: string | null; duration_sec: number };
 type Prod = {
   id: string; slug: string; title: string; type: string; status: string; poster_url: string | null;
+  producer_id: string; synopsis: string | null; banner_url: string | null; poster_has_title: boolean;
   trailer_asset_id: string | null; trailer_playback_id: string | null; created_at: string; episodes: Ep[];
 };
 
@@ -45,6 +46,32 @@ export default function MyProductions() {
     s.showToast('Épisode renommé');
   };
 
+  /* ── infos de la série : titre, résumé, affiche, bannière (modifiables même après publication) ── */
+  const [pedit, setPedit] = useState<{ id: string; field: 'title' | 'synopsis'; text: string } | null>(null);
+  const patchProd = (id: string, patch: Partial<Prod>) => setList((l) => l?.map((p) => (p.id === id ? { ...p, ...patch } : p)) ?? null);
+  const updateProd = async (id: string, patch: Record<string, unknown>) => {
+    const { error } = await supabase.rpc('studio_update_production', { p_id: id, p: patch });
+    if (error) { s.showToast(/vide/.test(error.message) ? 'Le titre ne peut pas être vide' : 'Modification impossible'); return false; }
+    patchProd(id, patch as Partial<Prod>);
+    return true;
+  };
+  const saveProdText = async () => {
+    if (!pedit) return;
+    const text = pedit.text.trim();
+    if (pedit.field === 'title' && !text) return s.showToast('Le titre ne peut pas être vide');
+    if (await updateProd(pedit.id, { [pedit.field]: text })) { setPedit(null); s.showToast(pedit.field === 'title' ? 'Titre modifié' : 'Résumé modifié'); }
+  };
+  const changeImage = async (p: Prod, kind: 'poster' | 'banner') => {
+    const img = await pickImage(kind === 'poster' ? [2, 3] : [16, 9]);
+    if (!img) return;
+    setBusy((b) => ({ ...b, [`${kind}-${p.id}`]: 'Envoi…' }));
+    try {
+      const url = await uploadImage(p.producer_id, p.id, kind, img);
+      if (await updateProd(p.id, { [`${kind}_url`]: url })) s.showToast(kind === 'poster' ? 'Affiche mise à jour' : 'Bannière mise à jour');
+    } catch { s.showToast('Envoi de l’image impossible'); }
+    setBusy((b) => { const n = { ...b }; delete n[`${kind}-${p.id}`]; return n; });
+  };
+
   const load = useCallback(async (sync = false) => {
     if (sync) await supabase.functions.invoke('bunny-upload', { body: { kind: 'sync' } }).catch(() => {});
     // 1) les chaînes du créateur, 2) leurs productions (requêtes simples, sans filtre imbriqué)
@@ -52,7 +79,7 @@ export default function MyProductions() {
     const ids = (chans ?? []).map((c) => c.id);
     const { data, error: e2 } = ids.length
       ? await supabase.from('productions')
-          .select('id, slug, title, type, status, poster_url, trailer_asset_id, trailer_playback_id, created_at, episodes(id, number, title, status, video_asset_id, duration_sec)')
+          .select('id, slug, title, type, status, poster_url, producer_id, synopsis, banner_url, poster_has_title, trailer_asset_id, trailer_playback_id, created_at, episodes(id, number, title, status, video_asset_id, duration_sec)')
           .in('producer_id', ids).order('created_at', { ascending: false })
       : { data: [], error: null };
     const error = e1 || e2;
@@ -130,6 +157,39 @@ export default function MyProductions() {
 
               {isOpen && (
                 <View style={{ marginTop: 10, borderTopWidth: 1, borderColor: 'rgba(217,183,124,0.15)' }}>
+                  <T v="caption" style={{ marginTop: 10, color: colors.gold, letterSpacing: 1 }}>INFOS DE LA SÉRIE</T>
+                  {(['title', 'synopsis'] as const).map((field) => pedit?.id === p.id && pedit.field === field ? (
+                    <View key={field} style={{ paddingVertical: 10, gap: 8 }}>
+                      <T v="caption">{field === 'title' ? 'Titre' : 'Résumé'}</T>
+                      <TextInput value={pedit.text} onChangeText={(text) => setPedit({ ...pedit, text })} autoFocus multiline={field === 'synopsis'}
+                        maxLength={field === 'title' ? 120 : 2000} placeholderTextColor={colors.ivoryFaint}
+                        placeholder={field === 'title' ? 'Titre de la série' : 'Décrivez votre histoire…'}
+                        style={{ color: colors.ivory, fontFamily: fonts.regular, fontSize: 15, minHeight: field === 'title' ? 44 : 100, paddingHorizontal: 12, paddingVertical: 10, textAlignVertical: 'top', borderRadius: radius.md, borderWidth: 1, borderColor: colors.goldBorder, backgroundColor: 'rgba(255,255,255,0.04)' }} />
+                      <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+                        <Pressable onPress={() => setPedit(null)} style={{ paddingHorizontal: 14, paddingVertical: 7 }}><T v="caption">Annuler</T></Pressable>
+                        <Pressable onPress={saveProdText} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 14, backgroundColor: colors.gold }}><T v="caption" style={{ color: colors.black }}>Enregistrer</T></Pressable>
+                      </View>
+                    </View>
+                  ) : (
+                    <Row key={field} icon={field === 'title' ? 'text-outline' : 'document-text-outline'} color={colors.ivoryDim}
+                      title={field === 'title' ? 'Titre' : 'Résumé'}
+                      status={(field === 'title' ? p.title : p.synopsis) || 'Aucun'}
+                      action="Modifier" onAction={() => setPedit({ id: p.id, field, text: (field === 'title' ? p.title : p.synopsis) ?? '' })} />
+                  ))}
+                  <Row icon="image-outline" color={p.poster_url ? colors.success : colors.ivoryDim} title="Affiche (2:3)"
+                    status={busy[`poster-${p.id}`] ?? (p.poster_url ? 'Ajoutée' : 'Aucune')}
+                    action={busy[`poster-${p.id}`] ? undefined : 'Changer'} onAction={() => changeImage(p, 'poster')} />
+                  {p.poster_url && (
+                    <Pressable onPress={() => updateProd(p.id, { poster_has_title: !p.poster_has_title })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 28, paddingBottom: 6 }}>
+                      <Ionicons name={p.poster_has_title ? 'checkbox' : 'square-outline'} size={18} color={colors.gold} />
+                      <T v="caption">Le titre est déjà écrit sur l’affiche</T>
+                    </Pressable>
+                  )}
+                  <Row icon="tablet-landscape-outline" color={p.banner_url ? colors.success : colors.ivoryDim} title="Bannière (16:9)"
+                    status={busy[`banner-${p.id}`] ?? (p.banner_url ? 'Ajoutée' : 'Aucune')}
+                    action={busy[`banner-${p.id}`] ? undefined : p.banner_url ? 'Changer' : 'Ajouter'} onAction={() => changeImage(p, 'banner')} />
+
+                  <T v="caption" style={{ marginTop: 12, color: colors.gold, letterSpacing: 1 }}>VIDÉOS</T>
                   {/* bande-annonce */}
                   <Row icon="film-outline" title="Bande-annonce"
                     status={busy[`t-${p.id}`] ?? (p.trailer_playback_id ? 'Prête' : p.trailer_asset_id ? 'Optimisation…' : 'Aucune')}
@@ -190,7 +250,7 @@ function Row({ icon, title, status, color, action, onAction, onRename }: { icon:
           <T v="small" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</T>
           {onRename && <Ionicons name="pencil" size={13} color={colors.gold} />}
         </View>
-        <T v="caption" style={{ color }}>{status}</T>
+        <T v="caption" numberOfLines={2} style={{ color }}>{status}</T>
       </Pressable>
       {action && (
         <Pressable onPress={() => { tap(); onAction(); }} hitSlop={8} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.goldBorder }}>
