@@ -9,7 +9,7 @@ import { bunnySource } from '../data';
  * Aperçu façon Netflix : l'affiche s'affiche d'abord, puis la bande-annonce démarre en fondu,
  * sans le son et en boucle, tant que la vue est active. Rien n'est rendu sans bande-annonce prête.
  */
-export function TrailerPreview({ playbackId, active, delay = 1500 }: { playbackId?: string; active: boolean; delay?: number }) {
+export function TrailerPreview({ playbackId, active, delay = 1500, maxMs }: { playbackId?: string; active: boolean; delay?: number; maxMs?: number }) {
   const src = playbackId && config.bunnyCdnHost ? `https://${config.bunnyCdnHost}/${playbackId}/playlist.m3u8` : null;
   const [show, setShow] = useState(false);
   const player = useVideoPlayer(src ? bunnySource(src) : null, (p) => { p.muted = true; p.loop = true; });
@@ -23,13 +23,18 @@ export function TrailerPreview({ playbackId, active, delay = 1500 }: { playbackI
 
   useEffect(() => {
     if (!src || !active) { player.pause(); return; }
-    const t = setTimeout(() => { player.currentTime = 0; player.play(); setShow(true); }, delay); // repart du début à chaque affichage
-    return () => { clearTimeout(t); player.pause(); setShow(false); };
-  }, [src, active, delay, player]);
+    let stop: ReturnType<typeof setTimeout> | undefined;
+    const t = setTimeout(() => {
+      player.currentTime = 0; player.play(); setShow(true); // repart du début à chaque affichage
+      // durée limitée : fondu de sortie, l'affiche réapparaît
+      if (maxMs) stop = setTimeout(() => { setShow(false); setTimeout(() => player.pause(), 400); }, maxMs);
+    }, delay);
+    return () => { clearTimeout(t); clearTimeout(stop); player.pause(); setShow(false); };
+  }, [src, active, delay, maxMs, player]);
 
   if (!src || !active || !show || failed) return null;
   return (
-    <Animated.View entering={FadeIn.duration(700)} exiting={FadeOut.duration(300)} style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Animated.View entering={FadeIn.duration(700)} exiting={FadeOut.duration(800)} style={StyleSheet.absoluteFill} pointerEvents="none">
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} />
     </Animated.View>
   );

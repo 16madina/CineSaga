@@ -114,7 +114,7 @@ function Hero({ items, width, height, onIndex }: { items: Production[]; width: n
               {hasTitle
                 ? <View style={{ position: 'absolute', top: topPad, left: 0, right: 0 }}><PosterArt p={p} width={width} height={Math.round(width * 1.5)} variant="hero" showTitle={false} /></View>
                 : <PosterArt p={p} width={width} height={height} variant="hero" showTitle={false} />}
-              <TrailerPreview playbackId={p.trailerPlaybackId} active={i === index} delay={5000} />
+              <TrailerPreview playbackId={p.trailerPlaybackId} active={i === index} delay={5000} maxMs={10000} />
               {hasTitle && <LinearGradient colors={['rgba(9,9,11,0)', '#09090B']} style={{ position: 'absolute', left: 0, right: 0, top: topPad + Math.round(width * 1.5) - 70, height: 72 }} />}
               {/* fondu cinématographique vers l'ambiance */}
               <LinearGradient colors={['rgba(9,9,11,0.55)', 'rgba(9,9,11,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 200 }} />
