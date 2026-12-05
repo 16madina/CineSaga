@@ -1,0 +1,110 @@
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { supabase } from './lib/supabase';
+import { productions, producers, Production, Producer, Episode, ProductionType, Origin } from './data';
+import { config } from './theme';
+
+/**
+ * Catalogue Ciné Saga chargé depuis Supabase.
+ * Les données locales (data.ts) servent de repli hors ligne et fournissent
+ * l'habillage visuel (couleurs d'ambiance, motif) par slug.
+ */
+
+const TYPE: Record<string, ProductionType> = { film: 'Film', serie: 'Série', mini_serie: 'Mini-série' };
+const ORIGIN: Record<string, Origin> = { traditionnelle: 'Traditionnelle', assistee_ia: 'Assistée par IA', generee_ia: 'Générée par IA' };
+const LANG: Record<string, string> = { fr: 'Français', en: 'Anglais', wo: 'Wolof', bm: 'Bambara', fon: 'Fon' };
+const DEFAULT_PALETTE: [string, string, string] = ['#4A2A1A', '#1A100A', '#09090B'];
+
+type Status = 'loading' | 'remote' | 'offline';
+const Ctx = createContext<{ status: Status; version: number; reload: () => void }>({ status: 'loading', version: 0, reload: () => {} });
+
+// id Supabase de chaque production / épisode (les écrans utilisent le slug comme identifiant)
+export const dbIds = { production: new Map<string, string>(), episode: new Map<string, string>(), producer: new Map<string, string>() };
+
+async function fetchCatalog() {
+  const [prodRes, prRes, epRes, setRes] = await Promise.all([
+    supabase.from('productions').select('*').eq('status', 'publiee').order('published_at', { ascending: false }),
+    supabase.from('producers').select('*'),
+    supabase.from('episodes').select('id, production_id, season, number, title, duration_sec, is_free').order('number'),
+    supabase.from('platform_settings').select('key, value'),
+  ]);
+  const err = prodRes.error || prRes.error || epRes.error;
+  if (err) throw err;
+
+  // réglages plateforme (commission, prix…) — jamais codés en dur
+  for (const s of setRes.data ?? []) {
+    if (s.key === 'commission_rate') config.platformCommission = Number(s.value);
+    if (s.key === 'credits_per_episode') config.creditPerEpisode = Number(s.value);
+    if (s.key === 'series_unlock_discount') config.seriesUnlockDiscount = Number(s.value);
+    if (s.key === 'currency') config.currency = String(s.value);
+  }
+
+  const localProd = new Map(productions.map((p) => [p.id, p]));
+  const localPr = new Map(producers.map((p) => [p.id, p]));
+  const prSlug = new Map<string, string>();
+
+  const nextProducers: Producer[] = (prRes.data ?? []).map((r) => {
+    prSlug.set(r.id, r.slug);
+    dbIds.producer.set(r.slug, r.id);
+    const l = localPr.get(r.slug);
+    return {
+      id: r.slug, name: r.name, country: r.country ?? '', verified: r.verified,
+      followers: r.followers_count || l?.followers || 0, bio: r.bio ?? '',
+      palette: l?.palette ?? ['#3A2418', '#D9B77C'],
+    };
+  });
+
+  const epsByProd = new Map<string, Episode[]>();
+  for (const e of epRes.data ?? []) {
+    const list = epsByProd.get(e.production_id) ?? [];
+    list.push({ id: '', number: e.number, title: e.title, duration: Math.round(e.duration_sec / 60), free: e.is_free, dbId: e.id } as Episode);
+    epsByProd.set(e.production_id, list);
+  }
+
+  const nextProductions: Production[] = (prodRes.data ?? []).map((r) => {
+    dbIds.production.set(r.slug, r.id);
+    const l = localProd.get(r.slug);
+    const episodes = (epsByProd.get(r.id) ?? []).map((e) => {
+      const id = `${r.slug}-e${e.number}`;
+      dbIds.episode.set(id, (e as any).dbId);
+      return { ...e, id };
+    });
+    return {
+      id: r.slug, title: r.title, tagline: r.tagline ?? '', synopsis: r.synopsis ?? '',
+      type: TYPE[r.type] ?? 'Série', genres: r.genres ?? [], year: r.release_year ?? new Date().getFullYear(),
+      age: r.age_rating, country: r.country ?? '', languages: (r.languages ?? []).map((c: string) => LANG[c] ?? c),
+      origin: ORIGIN[r.origin] ?? 'Traditionnelle', original: r.is_original, free: r.is_free,
+      producerId: prSlug.get(r.producer_id) ?? '', rating: Number(r.rating), vertical: r.vertical,
+      palette: l?.palette ?? DEFAULT_PALETTE, motif: l?.motif ?? 'film', episodes,
+    };
+  });
+
+  return { nextProducers, nextProductions };
+}
+
+export function CatalogProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<Status>('loading');
+  const [version, setVersion] = useState(0);
+
+  const load = async () => {
+    try {
+      const { nextProducers, nextProductions } = await fetchCatalog();
+      if (nextProductions.length) {
+        // remplace le catalogue local en place (les écrans lisent ces tableaux)
+        producers.splice(0, producers.length, ...nextProducers);
+        productions.splice(0, productions.length, ...nextProductions);
+      }
+      console.log(`[catalogue] Supabase : ${nextProductions.length} productions, ${nextProducers.length} chaînes`);
+      setStatus('remote');
+    } catch (e) {
+      console.warn('[catalogue] hors ligne, données locales utilisées', e);
+      setStatus('offline');
+    }
+    setVersion((v) => v + 1);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  return <Ctx.Provider value={{ status, version, reload: load }}>{children}</Ctx.Provider>;
+}
+
+export const useCatalog = () => useContext(Ctx);

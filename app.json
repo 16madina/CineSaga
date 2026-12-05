@@ -1,13 +1,14 @@
 {
   "expo": {
-    "name": "cine-saga",
+    "name": "Ciné Saga",
     "slug": "cine-saga",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.missdee.cine-saga"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,6 +21,18 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      "expo-status-bar",
+      "expo-font",
+      "expo-video"
+    ],
+    "scheme": "cinesaga",
+    "backgroundColor": "#09090B",
+    "experiments": {
+      "typedRoutes": false
     }
   }
 }
