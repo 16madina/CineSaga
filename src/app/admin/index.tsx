@@ -6,16 +6,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
   ChevronLeft, ShieldCheck, Users, Clapperboard, Flag, Coins, Inbox, LayoutDashboard, UserPlus, Crown, Film, Eye, Search, BadgeCheck,
-  Ban, CircleCheck, CircleX, Mail, ChevronDown, ChevronUp, LucideIcon,
+  Ban, CircleCheck, CircleX, Mail, ChevronDown, ChevronUp, LucideIcon, ListChecks,
 } from 'lucide-react-native';
+import { Image } from 'expo-image';
 import { useStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { colors, fonts, goldGradient } from '../../theme';
 import { Halo } from '../../components/LiquidGlass';
 
-type Tab = 'apercu' | 'users' | 'creators' | 'apps' | 'reports' | 'revenue';
+type Tab = 'apercu' | 'validation' | 'users' | 'creators' | 'apps' | 'reports' | 'revenue';
 const TABS: { k: Tab; l: string; I: LucideIcon }[] = [
   { k: 'apercu', l: 'Aperçu', I: LayoutDashboard },
+  { k: 'validation', l: 'Validation', I: ListChecks },
   { k: 'users', l: 'Utilisateurs', I: Users },
   { k: 'creators', l: 'Créateurs', I: Clapperboard },
   { k: 'apps', l: 'Demandes', I: Inbox },
@@ -91,6 +93,8 @@ export default function Admin() {
   const [prods, setProds] = useState<Record<string, any[]>>({});
   const [apps, setApps] = useState<any[]>([]);
   const [appFilter, setAppFilter] = useState('en_attente');
+  const [pend, setPend] = useState<any[]>([]);
+  const [pendFilter, setPendFilter] = useState('soumise');
   const [reports, setReports] = useState<any[]>([]);
   const [repFilter, setRepFilter] = useState('nouveau');
   const [rev, setRev] = useState<any[]>([]);
@@ -107,12 +111,13 @@ export default function Admin() {
     if (tab === 'apercu') setOv(await call('admin_overview'));
     if (tab === 'users') setUsers((await call('admin_users', { q: q.trim() })) ?? []);
     if (tab === 'creators') setCreators((await call('admin_creators')) ?? []);
+    if (tab === 'validation') setPend((await call('admin_pending_productions', { p_status: pendFilter })) ?? []);
     if (tab === 'apps') setApps((await call('admin_applications', { p_status: appFilter })) ?? []);
     if (tab === 'reports') setReports((await call('admin_reports', { p_status: repFilter })) ?? []);
     if (tab === 'revenue') { setRev((await call('admin_revenue')) ?? []); setOv(await call('admin_overview')); }
     setLoading(false);
-  }, [tab, s.isAdmin, appFilter, repFilter, q]);
-  useEffect(() => { load(); }, [tab, s.isAdmin, appFilter, repFilter]);
+  }, [tab, s.isAdmin, appFilter, repFilter, pendFilter, q]);
+  useEffect(() => { load(); }, [tab, s.isAdmin, appFilter, repFilter, pendFilter]);
 
   if (!s.isAdmin) {
     return (
@@ -271,6 +276,52 @@ export default function Admin() {
                 )}
               </Card>
             ))}
+          </>
+        )}
+
+        {tab === 'validation' && (
+          <>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+              {[['soumise', 'À valider'], ['publiee', 'Publiées'], ['refusee', 'Refusées'], ['tous', 'Toutes']].map(([k, l]) => (
+                <Btn key={k} label={l} gold={pendFilter === k} onPress={() => setPendFilter(k)} />
+              ))}
+            </View>
+            {!pend.length && !loading && <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: dim, textAlign: 'center', marginTop: 30 }}>Aucune production à valider.</Text>}
+            {pend.map((p) => {
+              const ok = Number(p.ready) > 0;
+              return (
+                <Card key={p.id} style={{ marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                    <View style={{ width: 62, height: 93, borderRadius: 8, overflow: 'hidden', backgroundColor: '#2A1A0E' }}>
+                      {p.poster_url && <Image source={{ uri: p.poster_url }} style={{ width: 62, height: 93 }} contentFit="cover" />}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 15.5, color: colors.ivory }}>{p.title}</Text>
+                        <Pill label={p.status === 'soumise' ? 'à valider' : p.status} />
+                      </View>
+                      <Text style={{ fontFamily: fonts.regular, fontSize: 12.5, color: colors.gold, marginTop: 3 }}>{p.channel}</Text>
+                      <Text selectable style={{ fontFamily: fonts.regular, fontSize: 12, color: dim, marginTop: 2 }}>{p.owner_email} · reçue le {date(p.created_at)}</Text>
+                      <Text style={{ fontFamily: fonts.regular, fontSize: 12.5, color: ok ? 'rgba(245,241,233,0.85)' : colors.danger, marginTop: 4 }}>
+                        {n(p.ready)}/{n(p.episodes)} vidéo(s) prête(s) · bande-annonce {p.trailer_ready ? 'prête' : 'absente'} · droits {p.rights ? 'certifiés' : 'non certifiés'}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                    {p.status !== 'publiee' && (
+                      <Btn label="Publier" I={CircleCheck} gold onPress={() => {
+                        if (!ok) return setErr('Aucune vidéo prête : impossible de publier.');
+                        confirmAsk('Publier cette production ?', `${p.title}\nElle sera visible par tous les spectateurs (${n(p.ready)} épisode(s) prêt(s)).`, async () => { await call('admin_set_production_status', { p_production: p.id, p_status: 'publiee' }); load(); });
+                      }} />
+                    )}
+                    {p.status !== 'refusee' && (
+                      <Btn label={p.status === 'publiee' ? 'Retirer' : 'Refuser'} I={CircleX} danger onPress={() => confirmAsk(p.status === 'publiee' ? 'Retirer du catalogue ?' : 'Refuser cette production ?', p.title, async () => { await call('admin_set_production_status', { p_production: p.id, p_status: 'refusee' }); load(); })} />
+                    )}
+                    {p.status === 'publiee' && <Btn label="Voir la fiche" onPress={() => router.push(`/series/${p.slug}`)} />}
+                  </View>
+                </Card>
+              );
+            })}
           </>
         )}
 
