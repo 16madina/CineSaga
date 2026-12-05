@@ -50,13 +50,13 @@ export function PosterArt({ p, width, height, titleSize, showTitle = true, varia
   );
 }
 
-export function PosterCard({ p, width = 150, height = 225, badge, progress, variant = 'portrait', r = radius.lg }: {
-  p: Production; width?: number; height?: number; badge?: string; progress?: number; variant?: Variant; r?: number;
+export function PosterCard({ p, width = 150, height = 225, badge, progress, variant = 'portrait', r = radius.lg, titleSize }: {
+  p: Production; width?: number; height?: number; badge?: string; progress?: number; variant?: Variant; r?: number; titleSize?: number;
 }) {
   return (
     <Pressable onPress={() => { tap(); router.push(`/series/${p.id}`); }} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.965 : 1 }] })}>
       <View style={{ borderRadius: r, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } }}>
-        <PosterArt p={p} width={width} height={height} variant={variant} />
+        <PosterArt p={p} width={width} height={height} variant={variant} titleSize={titleSize} />
         <GlassEdge radius={r} />
         {(badge || p.free) && (
           <View style={{ position: 'absolute', top: 10, left: 10, backgroundColor: badge ? colors.gold : 'rgba(245,241,233,0.92)', borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3 }}>
