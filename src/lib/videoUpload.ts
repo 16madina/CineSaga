@@ -29,23 +29,7 @@ export async function pickVideos(): Promise<PickedVideo[]> {
   }));
 }
 
-/** true si la compression sur l'appareil est disponible (version EAS sur téléphone) */
-export function canCompress(): boolean {
-  if (Platform.OS === 'web') return false;
-  try { return !!require('react-native-compressor').Video; } catch { return false; }
-}
-
-/** Compresse la vidéo sur le téléphone (≈ 1080p, débit adapté). Renvoie l'original si indisponible. */
-export async function compressVideo(uri: string, onProgress: (p: number) => void): Promise<string> {
-  if (!canCompress()) return uri;
-  try {
-    const { Video } = require('react-native-compressor');
-    return await Video.compress(uri, { compressionMethod: 'auto', maxSize: 1920, minimumFileSizeForCompress: 15 }, onProgress);
-  } catch (e) {
-    console.warn('compression impossible, envoi de l’original', e);
-    return uri;
-  }
-}
+export { canCompress, compressVideo } from './compress';
 
 /** Envoie la vidéo d'un épisode chez Bunny Stream. onProgress reçoit 0 → 1. */
 export async function uploadEpisodeVideo(episodeId: string, v: PickedVideo, uri: string, onProgress: (p: number) => void): Promise<void> {
