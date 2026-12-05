@@ -16,7 +16,7 @@ export function IntroSplash({ onDone }: { onDone: () => void }) {
   const [skippable, setSkippable] = useState(false);
   const finish = () => { if (!done.current) { done.current = true; onDone(); } };
 
-  const player = useVideoPlayer(SOURCE, (p) => {
+  const player = useVideoPlayer(Platform.OS === 'web' ? null : SOURCE, (p) => {
     p.loop = false;
     p.muted = Platform.OS === 'web'; // le web bloque la lecture automatique avec le son
     p.play();
@@ -31,20 +31,19 @@ export function IntroSplash({ onDone }: { onDone: () => void }) {
     });
     const t1 = setTimeout(() => setSkippable(true), 1500);
     const t2 = setTimeout(finish, MAX_MS);
-    if (Platform.OS === 'web') {
-      // filet supplémentaire : relance dès que la balise vidéo est montée
-      const v = setTimeout(() => {
-        const el = typeof document !== 'undefined' ? document.querySelector('video') : null;
-        if (el) { el.muted = true; el.playsInline = true; el.play().catch(() => {}); }
-      }, 60);
-      return () => { clearTimeout(v); end.remove(); err.remove(); clearTimeout(t1); clearTimeout(t2); };
-    }
     return () => { end.remove(); err.remove(); clearTimeout(t1); clearTimeout(t2); };
   }, [player]);
 
   return (
     <Animated.View exiting={FadeOut.duration(450)} style={[StyleSheet.absoluteFill, { backgroundColor: colors.black, zIndex: 1000 }]}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} />
+      {Platform.OS === 'web'
+        ? React.createElement('video', {
+            src: typeof SOURCE === 'string' ? SOURCE : (SOURCE as any).uri ?? SOURCE,
+            autoPlay: true, muted: true, playsInline: true,
+            onEnded: finish, onError: finish,
+            style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'center', background: colors.black },
+          })
+        : <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} />}
       {band > 0 && (
         <>
           <LinearGradient pointerEvents="none" colors={[colors.black, 'rgba(9,9,11,0)']} style={{ position: 'absolute', top: band - 2, left: 0, right: 0, height: 60 }} />
