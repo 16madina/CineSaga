@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, interpolateColor } from 'react-native-reanimated';
-import { House, Compass, Clapperboard, Bookmark, CircleUser, LucideIcon } from 'lucide-react-native';
+import { House, Compass, Clapperboard, Bookmark, CircleUser, UsersRound, LucideIcon } from 'lucide-react-native';
 import { LiquidGlass, GlassEdge } from '../../components/LiquidGlass';
 import { colors, fonts, goldGradient } from '../../theme';
 
@@ -14,7 +14,7 @@ type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs
 const TABS: Record<string, { label: string; Icon: LucideIcon }> = {
   index: { label: 'Accueil', Icon: House },
   discover: { label: 'Découvrir', Icon: Compass },
-  studio: { label: 'Studio', Icon: Clapperboard },
+  creators: { label: 'Créateurs', Icon: UsersRound },
   list: { label: 'Ma liste', Icon: Bookmark },
   profile: { label: 'Profil', Icon: CircleUser },
 };
@@ -38,35 +38,13 @@ function TabItem({ name, focused, onPress }: { name: string; focused: boolean; o
   );
 }
 
-function StudioButton({ focused, onPress }: { focused: boolean; onPress: () => void }) {
-  const s = useSharedValue(1);
-  const st = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
-  return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={() => { s.value = withSpring(0.92); }}
-      onPressOut={() => { s.value = withSpring(1); }}
-      style={{ flex: 1, height: BAR_H, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={[st, { width: 54, height: 54, borderRadius: 27, shadowColor: colors.gold, shadowOpacity: focused ? 0.55 : 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } }]}>
-        <LinearGradient colors={goldGradient} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ flex: 1, borderRadius: 27, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-          <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 27 }} />
-          <Clapperboard size={22} strokeWidth={1.7} color={colors.black} />
-        </LinearGradient>
-        <GlassEdge radius={27} />
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 function GlassTabBar({ state }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const [w, setW] = useState(0);
   const slot = w / state.routes.length;
   const x = useSharedValue(0);
   useEffect(() => { if (slot) x.value = withSpring(state.index * slot, { damping: 18, stiffness: 180 }); }, [state.index, slot]);
-  const studioIdx = state.routes.findIndex((r) => r.name === 'studio');
-  const onStudio = state.index === studioIdx;
-  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }], opacity: withTiming(onStudio ? 0 : 1, { duration: 200 }) }));
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: SIDE, right: SIDE, bottom: Math.max(insets.bottom - 6, 14) }}>
@@ -87,9 +65,7 @@ function GlassTabBar({ state }: BottomTabBarProps) {
                 Haptics.selectionAsync().catch(() => {});
                 if (!focused) router.navigate((route.name === 'index' ? '/' : `/${route.name}`) as any);
               };
-              return route.name === 'studio'
-                ? <StudioButton key={route.key} focused={focused} onPress={onPress} />
-                : <TabItem key={route.key} name={route.name} focused={focused} onPress={onPress} />;
+              return <TabItem key={route.key} name={route.name} focused={focused} onPress={onPress} />;
             })}
           </View>
         </LiquidGlass>
@@ -103,7 +79,7 @@ export default function TabsLayout() {
     <Tabs tabBar={(p) => <GlassTabBar {...p} />} screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: colors.black } }}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="discover" />
-      <Tabs.Screen name="studio" />
+      <Tabs.Screen name="creators" />
       <Tabs.Screen name="list" />
       <Tabs.Screen name="profile" />
     </Tabs>

@@ -20,8 +20,8 @@ export function Glass({ children, style, intensity, radius: r = radius.lg }: { c
   return <LiquidGlass radius={r} style={style} level={intensity && intensity >= 60 ? 'strong' : 'regular'}>{children}</LiquidGlass>;
 }
 
-export function T({ children, style, v = 'body', numberOfLines }: { children: ReactNode; style?: StyleProp<TextStyle>; v?: 'display' | 'title' | 'h2' | 'body' | 'small' | 'label' | 'caption'; numberOfLines?: number }) {
-  return <Text numberOfLines={numberOfLines} style={[styles[v], style]}>{children}</Text>;
+export function T({ children, style, v = 'body', numberOfLines, onPress }: { children: ReactNode; style?: StyleProp<TextStyle>; v?: 'display' | 'title' | 'h2' | 'body' | 'small' | 'label' | 'caption'; numberOfLines?: number; onPress?: () => void }) {
+  return <Text numberOfLines={numberOfLines} onPress={onPress} style={[styles[v], style]}>{children}</Text>;
 }
 
 export function GoldButton({ label, icon, onPress, style, small }: { label: string; icon?: IconName; onPress: () => void; style?: StyleProp<ViewStyle>; small?: boolean }) {

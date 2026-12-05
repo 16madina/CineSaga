@@ -5,13 +5,32 @@ import { supabase } from './lib/supabase';
 import { dbIds } from './catalog';
 import { productions } from './data';
 
+export type PartnerStatus = 'aucun' | 'en_attente' | 'approuve' | 'actif' | 'refuse' | 'suspendu';
+export type CodeResult = 'ok' | 'invalide' | 'expire' | 'deja_utilise';
+
+/** Codes de démonstration (prototype) — en production : table partner_codes vérifiée côté serveur */
+const DEMO_CODES: Record<string, CodeResult> = {
+  'CINE-2026-STUDIO': 'ok',
+  'CINE-EXPIRE-2025': 'expire',
+  'CINE-DEJA-UTILISE': 'deja_utilise',
+};
+
 type Progress = Record<string, { episode: number; percent: number }>;
 
 interface State {
+  partnerStatus: PartnerStatus;
+  setPartnerStatus: (s: PartnerStatus) => void;
+  activateCode: (code: string) => CodeResult;
+  application: Record<string, any> | null;
+  submitApplication: (a: Record<string, any>) => void;
   userId: string | null;
   displayName: string;
   email: string;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<boolean>;
+  blocked: string[];
+  toggleBlock: (producerId: string) => void;
+  report: (target: { producerId?: string; productionId?: string }, reason: string) => Promise<void>;
   loggedIn: boolean;
   setLoggedIn: (v: boolean) => void;
   premium: boolean;
@@ -40,6 +59,8 @@ const Ctx = createContext<State>(null as any);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [loggedIn, setLoggedIn] = useState(false);
+  const [partnerStatus, setPartnerStatus] = useState<PartnerStatus>('aucun');
+  const [application, setApplication] = useState<Record<string, any> | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState('Invité');
   const [email, setEmail] = useState('');
@@ -101,6 +122,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => { await supabase.auth.signOut(); };
+  // modération (Apple 1.2 / Google UGC) : bloquer un créateur, signaler un contenu
+  const [blocked, setBlocked] = useState<string[]>([]);
+  const toggleBlock = (id: string) => setBlocked((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
+  const report = async (target: { producerId?: string; productionId?: string }, reason: string) => {
+    await supabase.from('reports').insert({ target_producer: target.producerId ?? null, target_production: target.productionId ?? null, reason }).then(() => {}, () => {});
+  };
+  // suppression définitive : fonction SQL delete_my_account (security definer, ne supprime que auth.uid())
+  const deleteAccount = async () => {
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) return false;
+    await supabase.auth.signOut().catch(() => {});
+    return true;
+  };
+
+  const activateCode = (code: string): CodeResult => {
+    const r = DEMO_CODES[code.trim().toUpperCase()] ?? 'invalide';
+    if (r === 'ok') { setPartnerStatus('actif'); setProducer(true); }
+    return r;
+  };
+  const submitApplication = (a: Record<string, any>) => { setApplication({ ...a, submittedAt: new Date().toISOString() }); setPartnerStatus('en_attente'); };
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -169,7 +210,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider
       value={{
-        userId, displayName, email, signOut,
+        userId, displayName, email, signOut, deleteAccount, blocked, toggleBlock, report, partnerStatus, setPartnerStatus, activateCode, application, submitApplication,
         loggedIn, setLoggedIn, premium, setPremium, isProducer, setProducer,
         credits, addCredits: (n) => { setCredits((c) => c + n); showToast(`+${n} crédits ajoutés`); },
         myList, toggleList, following, toggleFollow, unlocked, unlockEpisode, unlockAll,

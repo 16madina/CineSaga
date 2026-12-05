@@ -12,6 +12,7 @@ import { T, Glass, GoldButton, GhostButton, Chip, tap } from '../components/ui';
 import { PosterArt } from '../components/Poster';
 import { Brand } from '../components/TopBar';
 import { supabase } from '../lib/supabase';
+import { LEGAL } from '../legal/info';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'verify' | 'genres';
 
@@ -33,6 +34,8 @@ export default function Auth() {
   const [email, setEmail] = useState('');
   const [pwd, setPwd] = useState('');
   const [name, setName] = useState('');
+  const [birthYear, setBirthYear] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [genres, setGenres] = useState<string[]>([]);
   const colW = width / 3;
 
@@ -56,7 +59,13 @@ export default function Auth() {
         if (error) return s.showToast(fr(error.message));
         await finish();
       } else if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: pwd, options: { data: { full_name: name.trim() } } });
+        // restriction d'âge : 13 ans minimum
+        const y = parseInt(birthYear, 10);
+        const age = new Date().getFullYear() - y;
+        if (!y || birthYear.length !== 4 || age > 110) return s.showToast('Indiquez votre année de naissance (ex. 1995).');
+        if (age < LEGAL.minAge) return s.showToast(`Ciné Saga est réservé aux personnes de ${LEGAL.minAge} ans et plus.`);
+        if (!accepted) return s.showToast('Acceptez les conditions d’utilisation pour continuer.');
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: pwd, options: { data: { full_name: name.trim(), birth_year: y, terms_accepted_at: new Date().toISOString() } } });
         if (error) return s.showToast(fr(error.message));
         setMode(data.session ? 'genres' : 'verify');
       } else if (mode === 'forgot') {
@@ -109,6 +118,17 @@ export default function Auth() {
                 {mode === 'signup' && <Input icon="person-outline" placeholder="Nom complet" value={name} onChange={setName} />}
                 {mode !== 'verify' && <Input icon="mail-outline" placeholder="Adresse e-mail" value={email} onChange={setEmail} />}
                 {(mode === 'login' || mode === 'signup') && <Input icon="lock-closed-outline" placeholder="Mot de passe" secure value={pwd} onChange={setPwd} />}
+                {mode === 'signup' && (
+                  <>
+                    <Input icon="calendar-outline" placeholder="Année de naissance (ex. 1995)" value={birthYear} onChange={(v) => setBirthYear(v.replace(/[^0-9]/g, '').slice(0, 4))} />
+                    <Pressable onPress={() => { tap(); setAccepted(!accepted); }} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: space.md }}>
+                      <Ionicons name={accepted ? 'checkbox' : 'square-outline'} size={22} color={accepted ? colors.gold : colors.ivoryDim} />
+                      <T v="small" style={{ flex: 1, color: colors.ivoryDim, lineHeight: 19 }}>
+                        J’ai {LEGAL.minAge} ans ou plus et j’accepte les <T v="small" style={{ color: colors.gold }} onPress={() => router.push('/terms')}>conditions d’utilisation</T>, les <T v="small" style={{ color: colors.gold }} onPress={() => router.push('/guidelines')}>règles de la communauté</T> et la <T v="small" style={{ color: colors.gold }} onPress={() => router.push('/privacy')}>politique de confidentialité</T>.
+                      </T>
+                    </Pressable>
+                  </>
+                )}
                 {mode === 'login' && (
                   <Pressable onPress={() => setMode('forgot')} style={{ alignSelf: 'flex-end', marginBottom: space.lg }}><T v="caption" style={{ color: colors.gold }}>Mot de passe oublié ?</T></Pressable>
                 )}
