@@ -48,8 +48,8 @@ export default function Shop() {
               ))}
             </View>
             {s.premium
-              ? <GhostButton label="Gérer mon abonnement" style={{ marginTop: space.xl }} onPress={() => { s.setPremium(false); s.showToast('Abonnement résilié (simulation)'); }} />
-              : <GoldButton label="S’abonner" icon="diamond" style={{ marginTop: space.xl }} onPress={() => { s.setPremium(true); s.showToast('Bienvenue dans Premium'); }} />}
+              ? <GhostButton label="Gérer mon abonnement" style={{ marginTop: space.xl }} onPress={() => s.showToast('Gérez votre abonnement dans les réglages de l’App Store ou de Google Play')} />
+              : <GoldButton label="S’abonner" icon="diamond" style={{ marginTop: space.xl }} onPress={() => s.showToast('Abonnement Premium disponible prochainement')} />}
           </>
         ) : (
           <View style={{ gap: 12 }}>

@@ -8,25 +8,23 @@ import { productions } from './data';
 export type PartnerStatus = 'aucun' | 'en_attente' | 'approuve' | 'actif' | 'refuse' | 'suspendu';
 export type CodeResult = 'ok' | 'invalide' | 'expire' | 'deja_utilise';
 
-/** Codes de démonstration (prototype) — en production : table partner_codes vérifiée côté serveur */
-const DEMO_CODES: Record<string, CodeResult> = {
-  'CINE-2026-STUDIO': 'ok',
-  'CINE-EXPIRE-2025': 'expire',
-  'CINE-DEJA-UTILISE': 'deja_utilise',
-};
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const DL_KEY = 'cinesaga.downloads'; // téléchargements : propres à l'appareil
 
 type Progress = Record<string, { episode: number; percent: number }>;
 
 interface State {
   partnerStatus: PartnerStatus;
   setPartnerStatus: (s: PartnerStatus) => void;
-  activateCode: (code: string) => CodeResult;
+  activateCode: (code: string) => Promise<CodeResult>;
   application: Record<string, any> | null;
-  submitApplication: (a: Record<string, any>) => void;
+  submitApplication: (a: Record<string, any>) => Promise<boolean>;
   userId: string | null;
   isAdmin: boolean;
   displayName: string;
   email: string;
+  memberSince: string;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<boolean>;
   blocked: string[];
@@ -71,23 +69,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [userId]);
   const [displayName, setDisplayName] = useState('Invité');
   const [email, setEmail] = useState('');
-  const [premium, setPremium] = useState(true);
-  const [isProducer, setProducer] = useState(true);
-  const [credits, setCredits] = useState(240);
-  const [myList, setMyList] = useState(['prix-silence', 'double-vie', 'revanche-aicha', 'coeurs-brises']);
-  const [following, setFollowing] = useState<string[]>(['babi-films']);
-  const [unlocked, setUnlocked] = useState<string[]>(['secrets-babi-e6']);
-  const [downloads, setDownloads] = useState<string[]>(['deuxieme-epouse-e1', 'deuxieme-epouse-e2']);
-  const [purchases, setPurchases] = useState<State['purchases']>([
-    { id: 'pu1', label: 'Les Secrets de Babi — Épisode 6', credits: 30, date: '2 déc.' },
-  ]);
-  const [progress, setProg] = useState<Progress>({
-    'deuxieme-epouse': { episode: 12, percent: 0.43 },
-    'prix-silence': { episode: 1, percent: 0.62 },
-    'double-vie': { episode: 9, percent: 0.3 },
-    'revanche-aicha': { episode: 22, percent: 0.55 },
-    'coeurs-brises': { episode: 25, percent: 1 },
-  });
+  const [memberSince, setMemberSince] = useState('');
+  // aucune donnée fictive : tout vient de Supabase (ou de l'appareil pour les téléchargements)
+  const [premium, setPremium] = useState(false);
+  const [isProducer, setProducer] = useState(false);
+  const [credits, setCredits] = useState(0);
+  const [myList, setMyList] = useState<string[]>([]);
+  const [following, setFollowing] = useState<string[]>([]);
+  const [unlocked, setUnlocked] = useState<string[]>([]);
+  const [downloads, setDownloads] = useState<string[]>([]);
+  const [purchases, setPurchases] = useState<State['purchases']>([]);
+  const [progress, setProg] = useState<Progress>({});
+  const [blocked, setBlocked] = useState<string[]>([]);
+  useEffect(() => { AsyncStorage.getItem(DL_KEY).then((v) => v && setDownloads(JSON.parse(v))).catch(() => {}); }, []);
+  useEffect(() => { AsyncStorage.setItem(DL_KEY, JSON.stringify(downloads)).catch(() => {}); }, [downloads]);
   const [toast, setToast] = useState<string | null>(null);
 
   /* ── Session Supabase : connexion, profil et données personnelles ── */
@@ -95,13 +90,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const apply = async (session: any) => {
       const uid = session?.user?.id ?? null;
       setUserId(uid); setLoggedIn(!!uid); setEmail(session?.user?.email ?? '');
-      if (!uid) { setDisplayName('Invité'); return; }
-      const [prof, wl, fo, pg, un] = await Promise.all([
-        supabase.from('profiles').select('display_name, credits, premium_until, is_producer').eq('id', uid).maybeSingle(),
+      setMemberSince(session?.user?.created_at ? new Date(session.user.created_at).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }) : '');
+      if (!uid) {
+        // déconnexion : on efface toutes les données personnelles de l'écran
+        setDisplayName('Invité'); setCredits(0); setPremium(false); setProducer(false); setPartnerStatus('aucun');
+        setMyList([]); setFollowing([]); setUnlocked([]); setPurchases([]); setProg({}); setBlocked([]); setApplication(null);
+        return;
+      }
+      const [prof, wl, fo, pg, un, bl] = await Promise.all([
+        supabase.from('profiles').select('display_name, credits, premium_until, is_producer, partner_status').eq('id', uid).maybeSingle(),
         supabase.from('watchlist').select('production_id').order('created_at', { ascending: false }),
         supabase.from('follows').select('producer_id'),
         supabase.from('watch_progress').select('production_id, episode_id, position_sec, completed, updated_at').order('updated_at', { ascending: false }),
-        supabase.from('unlocks').select('episode_id'),
+        supabase.from('unlocks').select('episode_id, credits_spent, created_at').order('created_at', { ascending: false }),
+        supabase.from('blocks').select('producer_id'),
       ]);
       const slugOf = (m: Map<string, string>, id: string) => [...m].find(([, v]) => v === id)?.[0];
       if (prof.data) {
@@ -109,7 +111,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setCredits(prof.data.credits);
         setPremium(!!prof.data.premium_until && new Date(prof.data.premium_until) > new Date());
         setProducer(prof.data.is_producer);
+        setPartnerStatus((prof.data.partner_status ?? 'aucun') as PartnerStatus);
       }
+      setBlocked((bl.data ?? []).map((r) => slugOf(dbIds.producer, r.producer_id)).filter(Boolean) as string[]);
+      setPurchases((un.data ?? []).filter((r) => r.credits_spent > 0).map((r, i) => {
+        const ep = slugOf(dbIds.episode, r.episode_id) ?? '';
+        const [slug, num] = [ep.split('-e').slice(0, -1).join('-e'), ep.split('-e').pop()];
+        const title = productions.find((p) => p.id === slug)?.title ?? 'Épisode';
+        return { id: `u${i}`, label: `${title} — Épisode ${num}`, credits: r.credits_spent, date: new Date(r.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) };
+      }));
       setMyList((wl.data ?? []).map((r) => slugOf(dbIds.production, r.production_id)).filter(Boolean) as string[]);
       setFollowing((fo.data ?? []).map((r) => slugOf(dbIds.producer, r.producer_id)).filter(Boolean) as string[]);
       setUnlocked((un.data ?? []).map((r) => slugOf(dbIds.episode, r.episode_id)).filter(Boolean) as string[]);
@@ -129,9 +139,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => { await supabase.auth.signOut(); };
-  // modération (Apple 1.2 / Google UGC) : bloquer un créateur, signaler un contenu
-  const [blocked, setBlocked] = useState<string[]>([]);
-  const toggleBlock = (id: string) => setBlocked((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
+  // modération (Apple 1.2 / Google UGC) : bloquer un créateur (enregistré côté serveur), signaler un contenu
+  const toggleBlock = (id: string) => setBlocked((b) => {
+    const has = b.includes(id); const prid = dbIds.producer.get(id);
+    if (userId && prid) (has
+      ? supabase.from('blocks').delete().eq('user_id', userId).eq('producer_id', prid)
+      : supabase.from('blocks').insert({ user_id: userId, producer_id: prid })).then(({ error }) => error && console.warn(error));
+    return has ? b.filter((x) => x !== id) : [...b, id];
+  });
+  const refreshCredits = () => { if (userId) supabase.from('profiles').select('credits').eq('id', userId).maybeSingle().then(({ data }) => data && setCredits(data.credits)); };
   const report = async (target: { producerId?: string; productionId?: string }, reason: string) => {
     await supabase.from('reports').insert({ target_producer: target.producerId ?? null, target_production: target.productionId ?? null, reason }).then(() => {}, () => {});
   };
@@ -143,14 +159,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
-  const activateCode = (code: string): CodeResult => {
-    const r = DEMO_CODES[code.trim().toUpperCase()] ?? 'invalide';
+  // code partenaire vérifié par le serveur (fonction activate_partner_code)
+  const activateCode = async (code: string): Promise<CodeResult> => {
+    if (!userId) return 'invalide';
+    const { data, error } = await supabase.rpc('activate_partner_code', { p_code: code });
+    const r = (error ? 'invalide' : data) as CodeResult;
     if (r === 'ok') { setPartnerStatus('actif'); setProducer(true); }
     return r;
   };
-  const submitApplication = (a: Record<string, any>) => {
+  const submitApplication = async (a: Record<string, any>) => {
+    if (!userId) return false;
+    const { error } = await supabase.rpc('submit_partner_application', { p_data: a });
+    if (error) { console.warn(error); return false; }
     setApplication({ ...a, submittedAt: new Date().toISOString() }); setPartnerStatus('en_attente');
-    if (userId) supabase.from('partner_applications').insert({ data: a }).then(({ error }) => error && console.warn(error));
+    return true;
   };
 
   const showToast = useCallback((msg: string) => {
@@ -193,6 +215,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const eid = dbIds.episode.get(episodeId);
     if (userId && eid) supabase.rpc('unlock_episode', { p_episode: eid }).then(({ data, error }) => {
       if (error || data === false) { showToast('Déblocage refusé par le serveur'); setUnlocked((u) => u.filter((x) => x !== episodeId)); }
+      refreshCredits();
     });
     setPurchases((p) => [{ id: `pu${Date.now()}`, label: `Épisode ${episodeId.split('-e')[1]} débloqué`, credits: config.creditPerEpisode, date: today }, ...p]);
     showToast('Épisode débloqué');
@@ -204,6 +227,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (credits < cost) return false;
     setCredits((c) => c - cost);
     setUnlocked((u) => [...new Set([...u, ...ids])]);
+    const slug = ids[0]?.split('-e').slice(0, -1).join('-e'); const pid = slug && dbIds.production.get(slug);
+    if (userId && pid) supabase.rpc('unlock_production', { p_production: pid }).then(({ data, error }) => {
+      if (error || data === false) { showToast('Déblocage refusé par le serveur'); setUnlocked((u) => u.filter((x) => !ids.includes(x))); }
+      refreshCredits();
+    });
     setPurchases((p) => [{ id: `pu${Date.now()}`, label: 'Série complète débloquée', credits: cost, date: today }, ...p]);
     showToast('Série complète débloquée');
     return true;
@@ -220,9 +248,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider
       value={{
-        userId, isAdmin, displayName, email, signOut, deleteAccount, blocked, toggleBlock, report, partnerStatus, setPartnerStatus, activateCode, application, submitApplication,
+        userId, isAdmin, displayName, email, memberSince, signOut, deleteAccount, blocked, toggleBlock, report, partnerStatus, setPartnerStatus, activateCode, application, submitApplication,
         loggedIn, setLoggedIn, premium, setPremium, isProducer, setProducer,
-        credits, addCredits: (n) => { setCredits((c) => c + n); showToast(`+${n} crédits ajoutés`); },
+        // les crédits ne s'ajoutent que via un achat validé par l'App Store / Google Play (à brancher)
+        credits, addCredits: () => { showToast('Achat de crédits disponible prochainement'); },
         myList, toggleList, following, toggleFollow, unlocked, unlockEpisode, unlockAll,
         progress, setProgress: (id, episode, percent) => {
           setProg((p) => ({ ...p, [id]: { episode, percent } }));

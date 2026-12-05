@@ -32,6 +32,11 @@ function confirmAsk(title: string, msg: string, ok: () => void) {
   Alert.alert(title, msg, [{ text: 'Annuler', style: 'cancel' }, { text: 'Confirmer', style: 'destructive', onPress: ok }]);
 }
 
+function showCode(email: string, code: string) {
+  const msg = `Code partenaire de ${email} :\n\n${code}\n\nEnvoyez-le-lui par e-mail. Il est personnel, utilisable une fois, valable 30 jours.`;
+  if (Platform.OS === 'web') window.prompt(msg, code); else Alert.alert('Demande approuvée', msg, [{ text: 'OK' }]);
+}
+
 function Card({ children, style }: { children: React.ReactNode; style?: any }) {
   return (
     <View style={[{ borderRadius: 18, borderWidth: 1, borderColor: 'rgba(217,183,124,0.28)', backgroundColor: 'rgba(22,18,15,0.85)', padding: 14 }, style]}>{children}</View>
@@ -290,7 +295,11 @@ export default function Admin() {
                 ))}
                 {a.status === 'en_attente' && (
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                    <Btn label="Approuver" I={CircleCheck} gold onPress={() => confirmAsk('Approuver cette demande ?', a.email, async () => { await call('admin_set_application', { p_id: a.id, p_status: 'approuve' }); load(); })} />
+                    <Btn label="Approuver" I={CircleCheck} gold onPress={() => confirmAsk('Approuver cette demande ?', `${a.email}\nUn code partenaire personnel (valable 30 jours) sera généré.`, async () => {
+                      const code = await call('admin_set_application', { p_id: a.id, p_status: 'approuve' });
+                      if (code) showCode(a.email, code);
+                      load();
+                    })} />
                     <Btn label="Refuser" I={CircleX} danger onPress={() => confirmAsk('Refuser cette demande ?', a.email, async () => { await call('admin_set_application', { p_id: a.id, p_status: 'refuse' }); load(); })} />
                   </View>
                 )}

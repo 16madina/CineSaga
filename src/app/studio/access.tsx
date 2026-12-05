@@ -41,8 +41,10 @@ export default function StudioAccess() {
   // partenaire actif : accès direct au tableau de bord
   useEffect(() => { if (s.partnerStatus === 'actif') router.replace('/studio'); }, [s.partnerStatus]);
 
-  const activate = () => {
-    const r = s.activateCode(code);
+  const [busy, setBusy] = useState(false);
+  const activate = async () => {
+    if (!s.loggedIn) { router.push('/auth'); return; }
+    setBusy(true); const r = await s.activateCode(code); setBusy(false);
     if (r === 'ok') { s.showToast('Bienvenue dans Ciné Saga Studio'); return; }
     setError(CODE_ERRORS[r]);
   };
@@ -103,7 +105,7 @@ export default function StudioAccess() {
                 style={{ height: 50, color: colors.ivory, fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1.5 }} />
             </LiquidGlass>
             {error && <Text style={{ fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: '#E0675F', marginTop: 8 }}>{error}</Text>}
-            <GoldCTA label="Activer mon Studio" Icon={ArrowRight} onPress={activate} disabled={code.trim().length < 6} style={{ marginTop: 14 }} />
+            <GoldCTA label={busy ? 'Vérification…' : 'Activer mon Studio'} Icon={ArrowRight} onPress={activate} disabled={busy || code.trim().length < 6} style={{ marginTop: 14 }} />
             <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: 'rgba(245,241,233,0.45)', marginTop: 10, textAlign: 'center' }}>Le code est personnel, utilisable une seule fois et non transférable.</Text>
           </LiquidGlass>
         )}
@@ -132,11 +134,11 @@ export default function StudioAccess() {
           </LiquidGlass>
         )}
 
-        {/* Comptes de démonstration (prototype uniquement) */}
-        <View style={{ marginTop: 34, padding: 16, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(217,183,124,0.3)' }}>
+        {/* Simulation de statut : réservée aux administrateurs (affichage local uniquement) */}
+        {s.isAdmin && <View style={{ marginTop: 34, padding: 16, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(217,183,124,0.3)' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <FlaskConical size={16} strokeWidth={1.6} color={colors.gold} />
-            <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: colors.gold }}>Mode démo · simuler un statut</Text>
+            <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: colors.gold }}>Aperçu admin · simuler un statut</Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
             {([['aucun', 'Spectateur'], ['en_attente', 'En attente'], ['approuve', 'Approuvé'], ['actif', 'Partenaire actif'], ['refuse', 'Refusé'], ['suspendu', 'Suspendu']] as [PartnerStatus, string][]).map(([k, l]) => (
@@ -144,9 +146,9 @@ export default function StudioAccess() {
             ))}
           </View>
           <Text style={{ fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: 'rgba(245,241,233,0.5)', marginTop: 12 }}>
-            Codes de test : CINE-2026-STUDIO (valide) · CINE-EXPIRE-2025 (expiré) · CINE-DEJA-UTILISE (déjà utilisé)
+            Aperçu admin : change seulement l’affichage sur cet appareil. Les vrais codes sont générés en approuvant une demande dans l’Administration.
           </Text>
-        </View>
+        </View>}
       </ScrollView>
     </KeyboardAvoidingView>
   );

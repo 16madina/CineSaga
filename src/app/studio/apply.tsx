@@ -142,7 +142,7 @@ export default function Apply() {
         <View style={{ marginTop: 18, gap: 12 }}>
           {step < STEPS.length - 1
             ? <GoldCTA label="Continuer" Icon={ArrowRight} disabled={!valid} onPress={() => setStep(step + 1)} />
-            : <GoldCTA label="Soumettre ma candidature" disabled={!valid} onPress={() => { s.submitApplication(f); setDone(true); }} />}
+            : <GoldCTA label="Soumettre ma candidature" disabled={!valid} onPress={async () => { if (!s.loggedIn) { s.showToast('Connectez-vous pour envoyer votre candidature'); router.push('/auth'); return; } if (await s.submitApplication(f)) setDone(true); else s.showToast('Envoi impossible, réessayez'); }} />}
           {step > 0 && <GlassCTA label="Étape précédente" onPress={() => setStep(step - 1)} />}
         </View>
       </ScrollView>

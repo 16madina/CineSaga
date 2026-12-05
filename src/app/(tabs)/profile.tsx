@@ -129,9 +129,9 @@ export default function Profile() {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: 22, color: colors.ivory, flexShrink: 1 }}>{name}</Text>
-              <BadgeCheck size={20} strokeWidth={2} color={colors.black} fill={colors.gold} />
+              {s.partnerStatus === 'actif' && <BadgeCheck size={20} strokeWidth={2} color={colors.black} fill={colors.gold} />}
             </View>
-            <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: dim, marginTop: 2 }}>Membre depuis oct. 2026</Text>
+            <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: dim, marginTop: 2 }}>Membre depuis {s.memberSince}</Text>
             {s.premium && (
               <View style={{ alignSelf: 'flex-start', marginTop: 8, height: 26, borderRadius: 13, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: colors.gold, backgroundColor: 'rgba(217,183,124,0.1)' }}>
                 <Crown size={13} strokeWidth={1.8} color={colors.gold} fill={colors.gold} />
