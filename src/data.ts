@@ -24,6 +24,8 @@ export interface Episode {
 
 export interface Production {
   id: string;
+  /** bande-annonce Bunny Stream prête (aperçu automatique) */
+  trailerPlaybackId?: string;
   title: string;
   tagline: string;
   synopsis: string;

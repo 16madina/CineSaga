@@ -14,6 +14,7 @@ import { colors, fonts, goldGradient } from '../../theme';
 import { tap } from '../../components/ui';
 import { LiquidGlass, GlassEdge, Halo } from '../../components/LiquidGlass';
 import { PosterArt, PosterCard } from '../../components/Poster';
+import { TrailerPreview } from '../../components/TrailerPreview';
 import { UnlockSheet } from '../../components/UnlockSheet';
 
 const G = 24;
@@ -114,6 +115,7 @@ export default function SeriesDetail() {
         <View style={{ height: posterH, overflow: 'hidden' }}>
           <Animated.View style={heroStyle}>
             <PosterArt p={p} width={W} height={posterH} showTitle={false} />
+            <TrailerPreview playbackId={p.trailerPlaybackId} active />
             <LinearGradient colors={['rgba(9,9,11,0.55)', 'rgba(9,9,11,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 160 }} />
             <LinearGradient colors={['rgba(9,9,11,0)', 'rgba(9,9,11,0.95)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: hasTitle ? 90 : posterH * 0.45 }} />
           </Animated.View>

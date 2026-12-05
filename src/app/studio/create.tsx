@@ -8,7 +8,8 @@ import { T, Glass, GoldButton, GhostButton, Chip, Screen, ScreenHeader, tap } fr
 import { useStore } from '../../store';
 import { categories } from '../../data';
 import { supabase } from '../../lib/supabase';
-import { pickVideos, compressVideo, uploadEpisodeVideo, canCompress, PickedVideo } from '../../lib/videoUpload';
+import { Image } from 'expo-image';
+import { pickVideos, pickImage, uploadImage, compressVideo, uploadEpisodeVideo, uploadTrailer, canCompress, PickedVideo, PickedImage } from '../../lib/videoUpload';
 
 type Ep = { n: number; title: string; video?: PickedVideo; phase?: 'compression' | 'envoi' | 'ok' | 'erreur'; pct?: number; err?: string };
 const TYPE: Record<string, string> = { Film: 'film', 'Série': 'serie', 'Mini-série': 'mini_serie' };
@@ -43,13 +44,15 @@ function Picker({ label, options, value, onChange, multi }: { label: string; opt
   );
 }
 
-function Upload({ icon, label, hint, done, onPress }: { icon: any; label: string; hint: string; done: boolean; onPress: () => void }) {
+function Upload({ icon, label, hint, done, onPress, preview, ratio, status }: { icon: any; label: string; hint: string; done: boolean; onPress: () => void; preview?: string; ratio?: number; status?: string }) {
   return (
     <Pressable onPress={() => { tap(); onPress(); }} style={{ marginBottom: space.md }}>
-      <View style={{ borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: done ? colors.gold : colors.goldBorder, padding: space.xl, alignItems: 'center', gap: 6, backgroundColor: 'rgba(217,183,124,0.04)' }}>
-        <Ionicons name={done ? 'checkmark-circle' : icon} size={30} color={colors.gold} />
-        <T v="label">{done ? `${label} — importé` : label}</T>
-        <T v="caption">{hint}</T>
+      <View style={{ borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: done ? colors.gold : colors.goldBorder, padding: preview ? space.md : space.xl, alignItems: 'center', gap: 6, backgroundColor: 'rgba(217,183,124,0.04)' }}>
+        {preview
+          ? <Image source={{ uri: preview }} style={{ width: ratio && ratio > 1 ? '100%' : 140, aspectRatio: ratio ?? 2 / 3, borderRadius: radius.md }} contentFit="cover" />
+          : <Ionicons name={done ? 'checkmark-circle' : icon} size={30} color={colors.gold} />}
+        <T v="label">{done ? `${label} — choisie · toucher pour changer` : label}</T>
+        <T v="caption">{status ?? hint}</T>
       </View>
     </Pressable>
   );
@@ -61,7 +64,7 @@ export default function CreateProduction() {
   const [saved, setSaved] = useState<string | null>(null);
   const [f, setF] = useState({
     title: '', type: 'Série', synopsis: '', genres: ['Drame'] as string[], country: "Côte d'Ivoire", language: 'Français', age: '13+', origin: 'Assistée par IA',
-    poster: false, banner: false, trailer: false, promo: false,
+    poster: null as PickedImage | null, banner: null as PickedImage | null, trailer: null as PickedVideo | null, posterHasTitle: true,
     episodes: [] as Ep[],
     paid: true, freeCount: 3, single: true, full: true, premium: true,
     rights: false, schedule: false,
@@ -69,6 +72,7 @@ export default function CreateProduction() {
   const set = (patch: Partial<typeof f>) => { setSaved(null); setF((x) => ({ ...x, ...patch })); };
 
   const [busy, setBusy] = useState(false);
+  const [tStatus, setTStatus] = useState<string | null>(null);
   const patchEp = (i: number, p: Partial<Ep>) => setF((x) => ({ ...x, episodes: x.episodes.map((e, k) => (k === i ? { ...e, ...p } : e)) }));
 
   const addVideos = async () => {
@@ -89,12 +93,27 @@ export default function CreateProduction() {
         title: f.title.trim(), synopsis: f.synopsis, type: TYPE[f.type] ?? 'serie', origin: ORIGIN[f.origin] ?? 'traditionnelle',
         genres: f.genres, country: f.country, language: LANG[f.language] ?? 'fr', age_rating: f.age,
         is_free: !f.paid, free_episodes: f.paid ? f.freeCount : 0, premium: f.premium, rights: f.rights, status,
-        channel_name: s.displayName, episodes: f.episodes.map((e) => ({ title: e.title })),
+        channel_name: s.displayName, episodes: f.episodes.map((e) => ({ title: e.title })), poster_has_title: f.posterHasTitle,
       } });
       if (error) throw new Error(/partner/.test(error.message) ? 'Votre Studio n’est pas encore activé.' : 'Enregistrement impossible.');
       setSaved(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
       const ids: string[] = data.episode_ids ?? [];
       let failed = 0;
+      // visuels : affiche et bannière dans le stockage, bande-annonce chez Bunny Stream
+      try {
+        const urls: Record<string, string> = {};
+        if (f.poster) urls.poster_url = await uploadImage(data.producer_id, data.production_id, 'poster', f.poster);
+        if (f.banner) urls.banner_url = await uploadImage(data.producer_id, data.production_id, 'banner', f.banner);
+        if (Object.keys(urls).length) await supabase.from('productions').update(urls).eq('id', data.production_id);
+      } catch { failed++; s.showToast('Une image n’a pas pu être envoyée'); }
+      if (f.trailer) {
+        try {
+          setTStatus('compression…');
+          const uri = await compressVideo(f.trailer.uri, (p) => setTStatus(`compression ${Math.round(p * 100)} %`));
+          await uploadTrailer(data.production_id, f.trailer, uri, (p) => setTStatus(`envoi ${Math.round(p * 100)} %`));
+          setTStatus('envoyée');
+        } catch { failed++; setTStatus('échec de l’envoi'); }
+      }
       for (let i = 0; i < f.episodes.length; i++) {
         const e = f.episodes[i]; if (!e.video || !ids[i]) continue;
         try {
@@ -148,10 +167,20 @@ export default function CreateProduction() {
             )}
             {step === 1 && (
               <>
-                <Upload icon="image-outline" label="Affiche verticale" hint="2:3 · JPG/PNG · 2000×3000 recommandé" done={f.poster} onPress={() => set({ poster: !f.poster })} />
-                <Upload icon="tablet-landscape-outline" label="Bannière horizontale" hint="16:9 · 3840×2160 recommandé" done={f.banner} onPress={() => set({ banner: !f.banner })} />
-                <Upload icon="film-outline" label="Bande-annonce" hint="MP4/MOV · 3 min max" done={f.trailer} onPress={() => set({ trailer: !f.trailer })} />
-                <Upload icon="images-outline" label="Images promotionnelles" hint="Jusqu’à 10 images" done={f.promo} onPress={() => set({ promo: !f.promo })} />
+                <Upload icon="image-outline" label="Affiche verticale" hint="Format 2:3 · JPG ou PNG · 2000×3000 recommandé" done={!!f.poster} preview={f.poster?.uri} ratio={2 / 3}
+                  onPress={async () => { const img = await pickImage([2, 3]); if (img) set({ poster: img }); }} />
+                {f.poster && (
+                  <Pressable onPress={() => set({ posterHasTitle: !f.posterHasTitle })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.lg, marginTop: -4 }}>
+                    <Ionicons name={f.posterHasTitle ? 'checkbox' : 'square-outline'} size={22} color={colors.gold} />
+                    <T v="small" style={{ flex: 1, color: colors.ivoryDim }}>Le titre est déjà écrit sur l’affiche (sinon, Ciné Saga l’ajoute par-dessus)</T>
+                  </Pressable>
+                )}
+                <Upload icon="tablet-landscape-outline" label="Bannière horizontale" hint="Format 16:9 · utilisée sur l’accueil et dans « Continuer à regarder »" done={!!f.banner} preview={f.banner?.uri} ratio={16 / 9}
+                  onPress={async () => { const img = await pickImage([16, 9]); if (img) set({ banner: img }); }} />
+                <Upload icon="film-outline" label="Bande-annonce" done={!!f.trailer}
+                  hint="MP4 ou MOV · 3 min max · jouée en aperçu sur l’accueil et la fiche"
+                  status={f.trailer ? `${f.trailer.name} · ${f.trailer.sizeMb} Mo${tStatus ? ` · ${tStatus}` : ''}` : undefined}
+                  onPress={async () => { const [v] = await pickVideos(false); if (!v) return; if (v.durationSec > 200) return s.showToast('La bande-annonce doit durer 3 minutes maximum'); set({ trailer: v }); }} />
               </>
             )}
             {step === 2 && (

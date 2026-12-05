@@ -13,12 +13,14 @@ import { supabase } from './supabase';
 
 export type PickedVideo = { uri: string; name: string; sizeMb: number; durationSec: number; file?: File };
 
-export async function pickVideos(): Promise<PickedVideo[]> {
-  if (Platform.OS !== 'web') {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return [];
-  }
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsMultipleSelection: true, quality: 1, videoExportPreset: ImagePicker.VideoExportPreset.Passthrough });
+async function allowed() {
+  if (Platform.OS === 'web') return true;
+  return (await ImagePicker.requestMediaLibraryPermissionsAsync()).granted;
+}
+
+export async function pickVideos(multiple = true): Promise<PickedVideo[]> {
+  if (!(await allowed())) return [];
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsMultipleSelection: multiple, quality: 1, videoExportPreset: ImagePicker.VideoExportPreset.Passthrough });
   if (r.canceled) return [];
   return r.assets.map((a, i) => ({
     uri: a.uri,
@@ -31,9 +33,39 @@ export async function pickVideos(): Promise<PickedVideo[]> {
 
 export { canCompress, compressVideo } from './compress';
 
+export type PickedImage = { uri: string; width: number; height: number; mime: string; file?: File };
+
+/** Choisit une image (affiche 2:3 ou bannière 16:9), recadrage proposé sur téléphone */
+export async function pickImage(aspect: [number, number]): Promise<PickedImage | null> {
+  if (!(await allowed())) return null;
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: Platform.OS !== 'web', aspect, quality: 0.9 });
+  if (r.canceled || !r.assets[0]) return null;
+  const a = r.assets[0];
+  return { uri: a.uri, width: a.width, height: a.height, mime: a.mimeType ?? 'image/jpeg', file: a.file };
+}
+
+/** Envoie une image dans le stockage Supabase (dossier de la chaîne) et renvoie son adresse publique */
+export async function uploadImage(producerId: string, productionId: string, kind: 'poster' | 'banner', img: PickedImage): Promise<string> {
+  const ext = img.mime.includes('png') ? 'png' : img.mime.includes('webp') ? 'webp' : 'jpg';
+  const path = `${producerId}/${productionId}-${kind}-${Date.now()}.${ext}`;
+  const body = Platform.OS === 'web' && img.file ? img.file : await (await fetch(img.uri)).arrayBuffer();
+  const { error } = await supabase.storage.from('posters').upload(path, body, { contentType: img.mime, upsert: true });
+  if (error) throw new Error('Envoi de l’image impossible.');
+  return supabase.storage.from('posters').getPublicUrl(path).data.publicUrl;
+}
+
 /** Envoie la vidéo d'un épisode chez Bunny Stream. onProgress reçoit 0 → 1. */
 export async function uploadEpisodeVideo(episodeId: string, v: PickedVideo, uri: string, onProgress: (p: number) => void): Promise<void> {
-  const { data, error } = await supabase.functions.invoke('bunny-upload', { body: { episode_id: episodeId, size_mb: v.sizeMb } });
+  return uploadToBunny({ episode_id: episodeId, size_mb: v.sizeMb }, v, uri, onProgress);
+}
+
+/** Envoie la bande-annonce d'une production chez Bunny Stream. */
+export async function uploadTrailer(productionId: string, v: PickedVideo, uri: string, onProgress: (p: number) => void): Promise<void> {
+  return uploadToBunny({ production_id: productionId, kind: 'trailer', size_mb: v.sizeMb }, v, uri, onProgress);
+}
+
+async function uploadToBunny(body: Record<string, unknown>, v: PickedVideo, uri: string, onProgress: (p: number) => void): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('bunny-upload', { body });
   if (error || !data?.videoId) {
     const code = (data as any)?.error ?? (error as any)?.context?.status;
     throw new Error(code === 'bunny_not_configured' || code === 503 ? 'L’hébergement vidéo n’est pas encore configuré.' : 'Envoi refusé par le serveur.');

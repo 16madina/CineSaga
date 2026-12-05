@@ -20,5 +20,7 @@ Deno.serve(async (req) => {
   }
   if (Status === 5) patch = { status: 'erreur' };
   if (patch) await admin.from('episodes').update(patch).eq('video_asset_id', VideoGuid);
+  // bande-annonce : prête → on enregistre son identifiant de lecture
+  if (Status === 3) await admin.from('productions').update({ trailer_playback_id: VideoGuid }).eq('trailer_asset_id', VideoGuid);
   return new Response('ok');
 });

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, ReactNode } from
 import { supabase } from './lib/supabase';
 import { productions, producers, Production, Producer, Episode, ProductionType, Origin } from './data';
 import { config } from './theme';
+import { POSTERS } from './posters';
 
 /**
  * Catalogue Ciné Saga chargé depuis Supabase.
@@ -63,6 +64,15 @@ async function fetchCatalog() {
 
   const nextProductions: Production[] = (prodRes.data ?? []).map((r) => {
     dbIds.production.set(r.slug, r.id);
+    // visuels envoyés par le créateur depuis le Studio (prioritaires sur les affiches intégrées à l'app)
+    if (r.poster_url || r.banner_url) {
+      POSTERS[r.slug] = {
+        ...POSTERS[r.slug],
+        ...(r.poster_url ? { portrait: { uri: r.poster_url } } : {}),
+        ...(r.banner_url ? { landscape: { uri: r.banner_url } } : {}),
+        hasTitle: r.poster_url ? r.poster_has_title !== false : POSTERS[r.slug]?.hasTitle,
+      };
+    }
     const l = localProd.get(r.slug);
     const episodes = (epsByProd.get(r.id) ?? []).map((e) => {
       const id = `${r.slug}-e${e.number}`;
@@ -70,7 +80,7 @@ async function fetchCatalog() {
       return { ...e, id };
     });
     return {
-      id: r.slug, title: r.title, tagline: r.tagline ?? '', synopsis: r.synopsis ?? '',
+      id: r.slug, trailerPlaybackId: r.trailer_playback_id ?? undefined, title: r.title, tagline: r.tagline ?? '', synopsis: r.synopsis ?? '',
       type: TYPE[r.type] ?? 'Série', genres: r.genres ?? [], year: r.release_year ?? new Date().getFullYear(),
       age: r.age_rating, country: r.country ?? '', languages: (r.languages ?? []).map((c: string) => LANG[c] ?? c),
       origin: ORIGIN[r.origin] ?? 'Traditionnelle', original: r.is_original, free: r.is_free,

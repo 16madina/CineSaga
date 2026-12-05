@@ -16,22 +16,36 @@ Deno.serve(async (req) => {
   const { data: { user: u } } = await user.auth.getUser();
   if (!u) return json({ error: 'not_authenticated' }, 401);
 
-  const { episode_id, size_mb } = await req.json().catch(() => ({}));
-  const { data: ep } = await admin.from('episodes').select('id, number, title, video_asset_id, productions(title, producers(owner_id))').eq('id', episode_id).maybeSingle();
-  // deno-lint-ignore no-explicit-any
-  const owner = (ep as any)?.productions?.producers?.owner_id;
-  if (!ep || owner !== u.id) return json({ error: 'forbidden' }, 403);
+  const { episode_id, production_id, kind, size_mb } = await req.json().catch(() => ({}));
 
-  // une vidéo Bunny par épisode (on réutilise celle déjà créée si l'envoi est repris)
-  let guid = ep.video_asset_id as string | null;
-  if (!guid) {
-    // deno-lint-ignore no-explicit-any
-    const title = `${(ep as any).productions?.title ?? 'Ciné Saga'} — Ép. ${ep.number} ${ep.title ?? ''}`.trim();
-    const r = await fetch(`https://video.bunnycdn.com/library/${LIB}/videos`, { method: 'POST', headers: { AccessKey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) });
-    if (!r.ok) return json({ error: 'bunny_create_failed', detail: await r.text() }, 502);
-    guid = (await r.json()).guid as string;
+  // deux cas : la vidéo d'un épisode, ou la bande-annonce d'une production — toujours une production du créateur
+  let guid: string | null = null; let title = 'Ciné Saga';
+  // deno-lint-ignore no-explicit-any
+  const mkVideo = async (t: string) => {
+    const r = await fetch(`https://video.bunnycdn.com/library/${LIB}/videos`, { method: 'POST', headers: { AccessKey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: t }) });
+    if (!r.ok) throw new Error(await r.text());
+    return (await r.json()).guid as string;
+  };
+  try {
+    if (kind === 'trailer') {
+      const { data: pr } = await admin.from('productions').select('id, title, trailer_asset_id, producers(owner_id)').eq('id', production_id).maybeSingle();
+      // deno-lint-ignore no-explicit-any
+      if (!pr || (pr as any).producers?.owner_id !== u.id) return json({ error: 'forbidden' }, 403);
+      title = `${pr.title} — Bande-annonce`;
+      guid = pr.trailer_asset_id ?? await mkVideo(title);
+      await admin.from('productions').update({ trailer_asset_id: guid }).eq('id', pr.id);
+    } else {
+      const { data: ep } = await admin.from('episodes').select('id, number, title, video_asset_id, productions(title, producers(owner_id))').eq('id', episode_id).maybeSingle();
+      // deno-lint-ignore no-explicit-any
+      if (!ep || (ep as any).productions?.producers?.owner_id !== u.id) return json({ error: 'forbidden' }, 403);
+      // deno-lint-ignore no-explicit-any
+      title = `${(ep as any).productions?.title ?? 'Ciné Saga'} — Ép. ${ep.number} ${ep.title ?? ''}`.trim();
+      guid = ep.video_asset_id ?? await mkVideo(title);
+      await admin.from('episodes').update({ video_asset_id: guid, status: 'import', upload_progress: 0, source_size_mb: size_mb ?? null }).eq('id', ep.id);
+    }
+  } catch (e) {
+    return json({ error: 'bunny_create_failed', detail: String(e) }, 502);
   }
-  await admin.from('episodes').update({ video_asset_id: guid, status: 'import', upload_progress: 0, source_size_mb: size_mb ?? null }).eq('id', ep.id);
 
   const expire = Math.floor(Date.now() / 1000) + 6 * 3600;
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${LIB}${KEY}${expire}${guid}`));

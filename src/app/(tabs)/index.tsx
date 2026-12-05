@@ -15,6 +15,7 @@ import { colors, fonts, goldGradient } from '../../theme';
 import { tap } from '../../components/ui';
 import { LiquidGlass, GlassEdge, Halo } from '../../components/LiquidGlass';
 import { PosterArt, PosterCard } from '../../components/Poster';
+import { TrailerPreview } from '../../components/TrailerPreview';
 import { Top10Number } from '../../components/Top10Number';
 import { Avatar } from '../../components/TopBar';
 
@@ -102,7 +103,7 @@ function Hero({ items, width, height, onIndex }: { items: Production[]; width: n
         horizontal pagingEnabled showsHorizontalScrollIndicator={false}
         keyExtractor={(p) => p.id}
         onMomentumScrollEnd={(e) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); setIndex(i); onIndex(i); }}
-        renderItem={({ item: p }) => {
+        renderItem={({ item: p, index: i }) => {
           const inList = myList.includes(p.id);
           const prog = progress[p.id];
           const { hasTitle } = posterFor(p.id, 'hero');
@@ -112,6 +113,7 @@ function Hero({ items, width, height, onIndex }: { items: Production[]; width: n
               {hasTitle
                 ? <View style={{ position: 'absolute', top: topPad, left: 0, right: 0 }}><PosterArt p={p} width={width} height={Math.round(width * 1.5)} variant="hero" showTitle={false} /></View>
                 : <PosterArt p={p} width={width} height={height} variant="hero" showTitle={false} />}
+              <TrailerPreview playbackId={p.trailerPlaybackId} active={i === index} />
               {hasTitle && <LinearGradient colors={['rgba(9,9,11,0)', '#09090B']} style={{ position: 'absolute', left: 0, right: 0, top: topPad + Math.round(width * 1.5) - 70, height: 72 }} />}
               {/* fondu cinématographique vers l'ambiance */}
               <LinearGradient colors={['rgba(9,9,11,0.55)', 'rgba(9,9,11,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 200 }} />
