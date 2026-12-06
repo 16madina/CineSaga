@@ -12,7 +12,7 @@ export default function Support() {
           'Supprimer mon compte : Profil › Mon compte › Supprimer mon compte, ou cinesagatv.com/delete-account.',
         ] },
         { h: 'Achats et abonnement', list: [
-          'Les achats sont gérés par Apple ou Google. Pour résilier Premium : Réglages de l’iPhone › votre nom › Abonnements, ou Google Play › Paiements et abonnements.',
+          'Les achats se font sur cinesagatv.com et s’activent sur votre compte. Pour gérer ou résilier Premium, connectez-vous sur le site, rubrique Boutique.',
           'Remboursement : reportaprobleme.apple.com ou via Google Play.',
           'Restaurer mes achats : Profil › Paiements et abonnements.',
         ] },

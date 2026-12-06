@@ -6,6 +6,7 @@ import { Production, Episode } from '../data';
 import { useStore } from '../store';
 import { colors, space, radius, config } from '../theme';
 import { T, Glass, GoldButton, GhostButton } from './ui';
+import { canShowPrices, ACCOUNT_LINK_ENABLED } from '../lib/billing';
 
 /** Interface de déblocage d'un épisode payant (simulation crédits / IAP) */
 export function UnlockSheet({ p, episode, onClose, onUnlocked }: { p: Production; episode: Episode | null; onClose: () => void; onUnlocked: (e: Episode) => void }) {
@@ -34,8 +35,8 @@ export function UnlockSheet({ p, episode, onClose, onUnlocked }: { p: Production
           <GhostButton style={{ marginTop: space.md }} icon="albums-outline" label={`Toute la série · ${fullCost} crédits (−${config.seriesUnlockDiscount * 100} %)`}
             onPress={() => { if (s.unlockAll(locked.map((e) => e.id))) { onUnlocked(episode); onClose(); } else notEnough(); }} />
         )}
-        {!s.premium && <GhostButton style={{ marginTop: space.md }} icon="diamond-outline" label="Passer Premium" onPress={() => { onClose(); router.push('/shop'); }} />}
-        <T v="caption" style={{ textAlign: 'center', marginTop: space.lg }}>Paiements via l’App Store / Google Play (simulés dans ce prototype)</T>
+        {!s.premium && (canShowPrices || ACCOUNT_LINK_ENABLED) && <GhostButton style={{ marginTop: space.md }} icon={canShowPrices ? 'diamond-outline' : 'person-circle-outline'} label={canShowPrices ? 'Passer Premium' : 'Gérer mon compte'} onPress={() => { onClose(); router.push('/shop'); }} />}
+        {!canShowPrices && <T v="caption" style={{ textAlign: 'center', marginTop: space.lg }}>Cet épisode est réservé aux membres.</T>}
       </Glass>
     </Modal>
   );

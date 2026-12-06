@@ -11,7 +11,7 @@ export default function Privacy() {
         { h: '2. Données que nous collectons', list: [
           'Données de compte : nom, adresse e-mail, mot de passe (chiffré, jamais lisible par nous), tranche d’âge déclarée.',
           'Données d’utilisation : titres regardés, progression de lecture, liste de favoris, créateurs suivis, genres préférés, téléchargements.',
-          'Données d’achat : crédits, épisodes débloqués, abonnement Premium. Les paiements sont traités par Apple (App Store) ou Google (Google Play) : nous ne recevons jamais vos coordonnées bancaires.',
+          'Données d’achat : crédits, épisodes débloqués, abonnement Premium. Les paiements sont traités par nos prestataires de paiement (Mobile Money, carte) : nous ne recevons jamais vos coordonnées bancaires.',
           'Données des créateurs partenaires : nom du studio, pays, portfolio, vidéos et visuels publiés, informations nécessaires aux versements.',
           'Données techniques : modèle de l’appareil, version du système, langue, journaux d’erreurs, identifiants techniques de session.',
           'Messages que vous nous envoyez (assistance, signalements).',

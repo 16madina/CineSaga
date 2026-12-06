@@ -10,6 +10,7 @@ import {
   MonitorSmartphone, Globe, Users, ShieldCheck, CircleHelp, Info, ChevronRight, LogOut, Film, LucideIcon,
 } from 'lucide-react-native';
 import { useStore } from '../../store';
+import { canShowPrices } from '../../lib/billing';
 import { colors, fonts, goldGradient } from '../../theme';
 import { tap, T, GhostButton, Backdrop } from '../../components/ui';
 import { LiquidGlass, Halo } from '../../components/LiquidGlass';
@@ -176,7 +177,7 @@ export default function Profile() {
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8, gap: 8 }}>
               <Text style={{ flex: 1, fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 17, color: 'rgba(245,241,233,0.8)' }}>Accès illimité · Sans publicité · Exclusivités</Text>
               <LinearGradient colors={goldGradient} style={{ height: 34, borderRadius: 17, paddingHorizontal: 14, justifyContent: 'center' }}>
-                <Text style={{ fontFamily: fonts.semibold, fontSize: 12.5, color: colors.black }}>{s.premium ? 'Gérer mon abonnement' : 'Passer Premium'}</Text>
+                <Text style={{ fontFamily: fonts.semibold, fontSize: 12.5, color: colors.black }}>{s.premium ? 'Gérer mon abonnement' : canShowPrices ? 'Passer Premium' : 'Mon compte'}</Text>
               </LinearGradient>
             </View>
           </GoldGlass>
@@ -197,7 +198,7 @@ export default function Profile() {
             </Pressable>
           )}
           <MenuRow Icon={User} t="Mon compte" d="Infos personnelles, e-mail, mot de passe" onPress={() => router.push('/account')} />
-          <MenuRow Icon={CreditCard} t="Paiements et abonnements" d="Premium, crédits, historique d'achats" onPress={() => router.push('/shop')} />
+          <MenuRow Icon={CreditCard} t="Paiements et abonnements" d={canShowPrices ? "Premium, crédits, historique d'achats" : "Crédits et Premium de votre compte"} onPress={() => router.push('/shop')} />
           <MenuRow Icon={Download} t="Mes téléchargements" d="Regarder hors connexion" onPress={() => router.navigate('/list')} />
           <MenuRow Icon={MonitorSmartphone} t="Mes appareils" d="Appareils connectés" onPress={() => s.showToast('1 appareil connecté')} />
           <MenuRow Icon={Bell} t="Notifications" d="Alertes, nouveautés, suivis" onPress={() => router.push('/notifications')} />

@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useStore } from '../store';
 import { colors, fonts, space, radius, goldGradient } from '../theme';
 import { T, Glass, GoldButton, GhostButton, Chip, Screen, ScreenHeader } from '../components/ui';
+import { canShowPrices, openAccount, ACCOUNT_LINK_ENABLED } from '../lib/billing';
 
 // Produits prévus pour RevenueCat / App Store / Google Play (identifiants à reprendre côté stores)
 const PACKS = [
@@ -17,7 +18,35 @@ const PLANS = [
   { id: 'premium_yearly', label: 'Annuel', price: '69,99 $ / an', bonus: '−27 %' },
 ];
 
+/** Dans l'app iPhone/Android : écran neutre, sans prix ni bouton d'achat (règles Apple / Google) */
+function MembersInfo() {
+  const s = useStore();
+  return (
+    <Screen tint="#3A2A12" header={<ScreenHeader title="Mon compte Ciné Saga" subtitle={`${s.credits} crédits · ${s.premium ? 'Premium actif' : 'Compte gratuit'}`} />}>
+      <View style={{ paddingHorizontal: space.xl, alignItems: 'center' }}>
+        <Ionicons name="lock-closed" size={44} color={colors.gold} style={{ marginTop: space.xl }} />
+        <T v="h2" style={{ textAlign: 'center', marginTop: space.lg }}>Certains épisodes sont réservés aux membres</T>
+        <T v="body" style={{ textAlign: 'center', marginTop: space.md, color: colors.ivoryDim }}>
+          Votre compte Ciné Saga est le même partout. Ce qui est actif sur votre compte (crédits, Premium) apparaît automatiquement ici.
+        </T>
+        <Glass style={{ alignSelf: 'stretch', marginTop: space.xl, padding: space.lg, gap: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T v="label">Crédits</T><T v="label" style={{ color: colors.gold }}>{s.credits}</T></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T v="label">Premium</T><T v="label" style={{ color: s.premium ? colors.success : colors.ivoryDim }}>{s.premium ? 'Actif' : 'Inactif'}</T></View>
+        </Glass>
+        {ACCOUNT_LINK_ENABLED && <GoldButton label="Gérer mon compte" icon="open-outline" style={{ marginTop: space.xl, alignSelf: 'stretch' }} onPress={openAccount} />}
+        <GhostButton label="Actualiser" icon="refresh" style={{ marginTop: space.md, alignSelf: 'stretch' }} onPress={async () => { await s.refreshProfile(); s.showToast('Compte actualisé'); }} />
+      </View>
+    </Screen>
+  );
+}
+
 export default function Shop() {
+  if (!canShowPrices) return <MembersInfo />;
+  return <WebShop />;
+}
+
+/** Site web : prix et paiement (Mobile Money / carte) */
+function WebShop() {
   const s = useStore();
   const [tab, setTab] = useState<'Premium' | 'Crédits'>('Premium');
   const [plan, setPlan] = useState(PLANS[1].id);
@@ -48,7 +77,7 @@ export default function Shop() {
               ))}
             </View>
             {s.premium
-              ? <GhostButton label="Gérer mon abonnement" style={{ marginTop: space.xl }} onPress={() => s.showToast('Gérez votre abonnement dans les réglages de l’App Store ou de Google Play')} />
+              ? <GhostButton label="Gérer mon abonnement" style={{ marginTop: space.xl }} onPress={() => s.showToast('Gestion de l’abonnement disponible prochainement')} />
               : <GoldButton label="S’abonner" icon="diamond" style={{ marginTop: space.xl }} onPress={() => s.showToast('Abonnement Premium disponible prochainement')} />}
           </>
         ) : (
@@ -70,8 +99,7 @@ export default function Shop() {
           </View>
         )}
 
-        <GhostButton label="Restaurer mes achats" icon="refresh" style={{ marginTop: space.lg }} onPress={() => s.showToast('Achats restaurés')} />
-        <T v="caption" style={{ textAlign: 'center', marginTop: space.lg }}>Prototype : aucun paiement réel. En production, les achats passeront par l’App Store et Google Play.</T>
+        <T v="caption" style={{ textAlign: 'center', marginTop: space.lg }}>Paiement par Orange Money, Wave, MTN ou carte bancaire : bientôt disponible. Vos achats s’activent sur votre compte, dans l’app comme sur le site.</T>
       </View>
     </Screen>
   );
