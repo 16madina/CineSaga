@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "30513291930",
+    "project_id": "microdor-d7851",
+    "storage_bucket": "microdor-d7851.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:30513291930:android:dabc49aa3df1edc21eb523",
+        "android_client_info": {
+          "package_name": "com.cinesaga.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZ8VAeNCBpsI0T8pSJOheA0JdSGFNRIWo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
