@@ -14,11 +14,13 @@ import { useStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { colors, fonts, goldGradient } from '../../theme';
 import { Halo } from '../../components/LiquidGlass';
+import { PushPanel } from '../../components/admin/PushPanel';
 
-type Tab = 'apercu' | 'validation' | 'users' | 'creators' | 'apps' | 'reports' | 'revenue';
+type Tab = 'apercu' | 'push' | 'validation' | 'users' | 'creators' | 'apps' | 'reports' | 'revenue';
 const TABS: { k: Tab; l: string; I: LucideIcon }[] = [
   { k: 'apercu', l: 'Aperçu', I: LayoutDashboard },
   { k: 'validation', l: 'Validation', I: ListChecks },
+  { k: 'push', l: 'Notifications push', I: Bell },
   { k: 'users', l: 'Utilisateurs', I: Users },
   { k: 'creators', l: 'Créateurs', I: Clapperboard },
   { k: 'apps', l: 'Demandes', I: Inbox },
@@ -172,6 +174,8 @@ export default function Admin() {
         {err && <Card style={{ borderColor: '#E5484D', marginBottom: 12 }}><Text style={{ fontFamily: fonts.regular, fontSize: 13, color: '#E5484D' }}>{err}</Text></Card>}
         {loading && !ov && <ActivityIndicator color={colors.gold} style={{ marginTop: 30 }} />}
 
+        {tab === 'push' && <PushPanel width={W} />}
+
         {tab === 'apercu' && ov && (
           <>
             <Text style={{ fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 1.4, color: colors.gold, marginBottom: 10 }}>COMMUNAUTÉ</Text>
@@ -287,7 +291,6 @@ export default function Admin() {
                 <Btn key={k} label={l} gold={pendFilter === k} onPress={() => setPendFilter(k)} />
               ))}
               <Btn label="Importer des vidéos" I={Film} onPress={() => router.push('/admin/import')} />
-              <Btn label="Envoyer une annonce" I={Bell} onPress={() => router.push('/admin/broadcast')} />
             </View>
             {!pend.length && !loading && <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: dim, textAlign: 'center', marginTop: 30 }}>Aucune production à valider.</Text>}
             {pend.map((p) => {
