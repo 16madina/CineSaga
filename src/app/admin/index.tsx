@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import {
   ChevronLeft, ShieldCheck, Users, Clapperboard, Flag, Coins, Inbox, LayoutDashboard, UserPlus, Crown, Film, Eye, Search, BadgeCheck,
   Ban, CircleCheck, CircleX, Mail, ChevronDown, ChevronUp, LucideIcon, ListChecks,
+  Bell,
 } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useStore } from '../../store';
@@ -286,6 +287,7 @@ export default function Admin() {
                 <Btn key={k} label={l} gold={pendFilter === k} onPress={() => setPendFilter(k)} />
               ))}
               <Btn label="Importer des vidéos" I={Film} onPress={() => router.push('/admin/import')} />
+              <Btn label="Envoyer une annonce" I={Bell} onPress={() => router.push('/admin/broadcast')} />
             </View>
             {!pend.length && !loading && <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: dim, textAlign: 'center', marginTop: 30 }}>Aucune production à valider.</Text>}
             {pend.map((p) => {

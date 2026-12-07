@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import * as Haptics from 'expo-haptics';
 import { config } from './theme';
+import { registerPush, listenPushTaps } from './lib/push';
 import { supabase } from './lib/supabase';
 import { dbIds } from './catalog';
 import { productions } from './data';
@@ -72,7 +73,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) { setIsAdmin(false); return; }
     supabase.rpc('is_admin').then(({ data }) => setIsAdmin(data === true), () => setIsAdmin(false));
+    registerPush(); // jeton de notifications rattaché au compte connecté
   }, [userId]);
+  useEffect(() => listenPushTaps(), []);
   const [displayName, setDisplayName] = useState('Invité');
   const [email, setEmail] = useState('');
   const [memberSince, setMemberSince] = useState('');
