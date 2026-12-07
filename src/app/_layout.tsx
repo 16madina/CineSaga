@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { View } from 'react-native';
@@ -16,7 +17,8 @@ import { colors } from '../theme';
 export default function RootLayout() {
   // L'app reste en portrait ; seul le lecteur vidéo autorise la rotation
   useEffect(() => { ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {}); }, []);
-  const [intro, setIntro] = useState(true);
+  // lien « Gérer mon compte » depuis l'app : on arrive directement sur la boutique, sans l'animation
+  const [intro, setIntro] = useState(() => !(Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname.startsWith('/shop')));
   const [loaded] = useFonts({ PlayfairDisplay_700Bold_Italic, PlayfairDisplay_600SemiBold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.black }}>
