@@ -15,7 +15,7 @@ export async function registerPush(): Promise<void> {
   try {
     if (!Device.isDevice) return; // le simulateur ne reçoit pas de push
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', { name: 'Ciné Saga', importance: Notifications.AndroidImportance.HIGH, lightColor: '#D9B77C' });
+      await Notifications.setNotificationChannelAsync('default', { name: 'Ciné Saga', importance: 4 /* HIGH */, lightColor: '#D9B77C' });
     }
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
