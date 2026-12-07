@@ -16,7 +16,7 @@ export const canShowPrices = Platform.OS === 'web';
  * iPhone : nécessite l'autorisation Apple « External Link Account Entitlement ».
  * Si la revue Apple refuse avant cette autorisation, passer à false : l'écran reste, sans bouton.
  */
-export const ACCOUNT_LINK_ENABLED = true;
+export const ACCOUNT_LINK_ENABLED = false; // à passer à true une fois l’autorisation Apple / Google obtenue
 
 /** Ouvre la page compte : sur le web dans l'app elle-même, sinon dans le navigateur */
 export function openAccount() {
