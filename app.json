@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Ciné Saga",
+    "name": "Cine Saga",
     "slug": "cine-saga",
     "version": "1.0.0",
     "orientation": "default",
@@ -8,7 +8,11 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.missdee.cine-saga"
+      "bundleIdentifier": "com.missdee.cine-saga",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "Ciné Saga"
+      }
     },
     "android": {
       "adaptiveIcon": {
